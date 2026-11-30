@@ -47,6 +47,8 @@ en:
     not_a_reserve: "That player is not a replacement of %{team}"
     fixture_match_live: "A match of this fixture is being played"
     next_fixture_started: "The next fixture has already started"
+    swap_first_round: "Only first-round slots of an elimination bracket can be swapped"
+    swap_played: "One of these fixtures has already started or been decided"
     lineup_before_start: "Lineup can only change before the match starts"
     players_per_side:
       one: "%{kind} needs %{count} player per side"

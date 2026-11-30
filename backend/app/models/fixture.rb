@@ -137,6 +137,58 @@ class Fixture < ApplicationRecord
     touch # broadcast the new lineup
   end
 
+  # Fixes the draw of a running elimination tournament: swaps what two
+  # first-round slots hold (an entry or a bye; both slots may be in the same
+  # fixture). Neither fixture may have been played, nor anything they fed
+  # except fixtures decided on their own by byes, which are taken back too.
+  def self.swap!(fixture, slot, other, other_slot)
+    [ slot, other_slot ].each { |s| raise ArgumentError, I18n.t("app_errors.unknown_side", side: s) unless s.in?(SLOTS) }
+    tournament = fixture.tournament
+    raise Errors::InvalidState, I18n.t("app_errors.tournament_not_running") unless tournament.status == "running"
+    unless tournament.elimination? && other.tournament_id == fixture.tournament_id && [ fixture, other ].all?(&:first_round?)
+      raise Errors::InvalidState, I18n.t("app_errors.swap_first_round")
+    end
+
+    other = fixture if other.id == fixture.id
+    return fixture if other == fixture && slot == other_slot
+
+    transaction do
+      [ fixture, other ].uniq.each { |f| f.rewind!(I18n.t("app_errors.swap_played")) }
+      held = [ [ fixture.entry(slot), fixture.bye?(slot) ], [ other.entry(other_slot), other.bye?(other_slot) ] ]
+      fixture.update!("#{slot}_entry" => held[1][0], "#{slot}_bye" => held[1][1])
+      other.update!("#{other_slot}_entry" => held[0][0], "#{other_slot}_bye" => held[0][1])
+      [ fixture, other ].uniq.each(&:resolve!)
+    end
+    fixture
+  end
+
+  def first_round?
+    bracket == "winners" && round == 1
+  end
+
+  # Takes back a fixture nobody has played (ready, a walkover against a bye or
+  # void) and what it moved forward, so its slots can be changed; it ends up
+  # pending. Fixtures it fed are taken back the same way, or block it with
+  # next_fixture_started when they were played or decided by hand.
+  def rewind!(played_error = I18n.t("app_errors.next_fixture_started"))
+    by_hand = status.in?(%w[live finished]) && !home_bye && !away_bye
+    raise Errors::InvalidState, played_error if by_hand || matches.any? { |m| !m.scheduled? || m.match_events.exists? }
+
+    if status.in?(%w[finished void])
+      fed.each do |target, target_slot|
+        target.rewind! unless target.status == "pending"
+        target.update!("#{target_slot}_entry" => nil, "#{target_slot}_bye" => false)
+      end
+    end
+
+    matches.each do |m|
+      PoolTable.where(current_match_id: m.id).find_each { |t| t.update!(current_match: nil) }
+      m.destroy!
+    end
+    matches.reset
+    update!(status: "pending", winner_entry: nil, home_score: 0, away_score: 0)
+  end
+
   # Decides the fixture without playing, e.g. a no-show
   def walkover!(winner_side)
     raise ArgumentError, I18n.t("app_errors.unknown_side", side: winner_side) unless winner_side.in?(SLOTS)
@@ -240,13 +292,18 @@ class Fixture < ApplicationRecord
     entry ? target.place!(slot, entry) : target.mark_bye!(slot)
   end
 
-  def unadvance!
-    targets = if bracket == "grand_final" && round == 1
+  # [[fixture, slot], ...] this fixture's result fills
+  def fed
+    if bracket == "grand_final" && round == 1
       reset = tournament.fixtures.find_by(bracket: "grand_final", round: 2)
       reset ? [ [ reset, "home" ], [ reset, "away" ] ] : []
     else
       [ [ winner_to, winner_to_slot ], [ loser_to, loser_to_slot ] ].select(&:first)
     end
+  end
+
+  def unadvance!
+    targets = fed
 
     targets.map(&:first).uniq.each do |target|
       next if target.status == "void" && bracket == "grand_final"

@@ -48,6 +48,7 @@ Rails.application.routes.draw do
         post :walkover
         post :add_rubber
         post :substitute
+        post :swap
       end
     end
     resources :matches, only: %i[index show create update destroy] do

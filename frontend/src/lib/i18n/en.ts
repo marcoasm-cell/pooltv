@@ -249,6 +249,10 @@ const en: Record<Key, string> = {
 	'fixture.noTable': 'No table',
 	'fixture.scoreOn': 'Score on {table} →',
 	'fixture.decider': 'Tied · add a decider rubber',
+	'fixture.swap': 'Swap slot',
+	'fixture.swapWith': 'Swap with {name}',
+	'fixture.swapCancel': 'Cancel swap',
+	'tournament.swapHint': 'Swapping {name}: click ⇄ on the target slot.',
 
 	'settings.eyebrow': 'Club',
 	'settings.title': 'Settings',

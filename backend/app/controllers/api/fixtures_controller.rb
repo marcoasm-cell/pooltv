@@ -23,6 +23,13 @@ class Api::FixturesController < ApplicationController
     render json: FixtureSerializer.call(@fixture.reload)
   end
 
+  # Fixes the first-round draw: { slot, other_fixture_id, other_slot }
+  def swap
+    other = Fixture.joins(:tournament).where(tournaments: { account_id: current_account.id }).find(params.require(:other_fixture_id))
+    Fixture.swap!(@fixture, params.require(:slot), other, params.require(:other_slot))
+    render json: FixtureSerializer.call(@fixture.reload)
+  end
+
   private
 
   def set_fixture

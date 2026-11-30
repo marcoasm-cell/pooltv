@@ -7,11 +7,16 @@
 	import type { Entry, Fixture, Match, PoolTable, Tournament } from '../types.ts';
 	import { downloadSheet } from '../sheet/index.ts';
 
-	let { fixture, tournament, tables, onchange }: {
+	let { fixture, tournament, tables, onchange, swappable = false, picked = null, picking = false, onpick }: {
 		fixture: Fixture;
 		tournament: Tournament;
 		tables: PoolTable[];
 		onchange: () => void;
+		// First-round draw fix: ⇄ on a slot picks it, ⇄ on another swaps them
+		swappable?: boolean;
+		picked?: 'home' | 'away' | null;
+		picking?: boolean;
+		onpick?: (side: 'home' | 'away') => void;
 	} = $props();
 
 	let error = $state('');
@@ -59,11 +64,16 @@
 
 <div class="card overflow-hidden text-sm" class:opacity-50={fixture.status === 'void'} class:live={fixture.status === 'live'}>
 	{#each [['home', fixture.home, fixture.home_bye, fixture.home_score], ['away', fixture.away, fixture.away_bye, fixture.away_score]] as const as [side, entry, bye, score] (side)}
-		<div class="flex items-center gap-2 px-3 py-2 {side === 'away' ? 'border-t border-gray-100' : ''}" class:winner={entry && entry.id === fixture.winner_entry_id}>
+		<div class="flex items-center gap-2 px-3 py-2 {side === 'away' ? 'border-t border-gray-100' : ''} {picked === side ? 'bg-gold-100/50' : ''}" class:winner={entry && entry.id === fixture.winner_entry_id}>
 			<span class="flex-1 truncate" class:text-gray-400={!entry}>{slotName(entry, bye)}</span>
 			{#if fixture.status !== 'pending' && fixture.status !== 'void'}<span class="score grid h-6 min-w-6 place-items-center rounded-md bg-gray-100 px-1.5 font-display font-extrabold tabular-nums">{score}</span>{/if}
 			{#if open && session.canManage}
 				<button class="rounded px-1 text-[10px] font-semibold text-gray-400 hover:bg-red-50 hover:text-red-600" title={t('fixture.walkoverTitle')} onclick={() => walkover(side)}>{t('fixture.walkover')}</button>
+			{/if}
+			{#if swappable}
+				{@const title = picked === side ? t('fixture.swapCancel') : picking ? t('fixture.swapWith', { name: slotName(entry, bye) }) : t('fixture.swap')}
+				<button class="rounded px-1 text-xs font-semibold transition {picked === side ? 'text-gold-600' : picking ? 'text-gray-600 hover:bg-gold-100/50 hover:text-gray-950' : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700'}"
+					{title} aria-label={title} aria-pressed={picked === side} onclick={() => onpick?.(side)}>⇄</button>
 			{/if}
 		</div>
 	{/each}

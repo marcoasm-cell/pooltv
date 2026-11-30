@@ -150,6 +150,27 @@
 		}
 	}
 
+	// Draw fix: first-round slots of an elimination bracket whose fixture was
+	// not played yet (the server also checks what they fed)
+	type Pick = { fixture: Fixture; side: 'home' | 'away' };
+	let pick = $state<Pick | null>(null);
+	const swappable = (f: Fixture) =>
+		session.canManage &&
+		tour?.status === 'running' &&
+		(tour.format === 'single_elimination' || tour.format === 'double_elimination') &&
+		f.bracket === 'winners' &&
+		f.round === 1 &&
+		(f.matches ?? []).every((m) => m.status === 'scheduled') &&
+		(f.status === 'pending' || f.status === 'ready' || f.status === 'void' || f.home_bye || f.away_bye);
+	function pickSlot(fixture: Fixture, side: 'home' | 'away') {
+		const from = pick;
+		if (!from) return (pick = { fixture, side });
+		pick = null;
+		if (from.fixture.id === fixture.id && from.side === side) return;
+		run(() => api(`/fixtures/${from.fixture.id}/swap`, { body: { slot: from.side, other_fixture_id: fixture.id, other_slot: side } }));
+	}
+	const pickName = $derived(pick && (pick.fixture[pick.side]?.display_name ?? t('fixture.bye')));
+
 	// Bracket columns: one per bracket + round
 	const columns = $derived.by(() => {
 		const order = ['winners', 'losers', 'grand_final', 'group'];
@@ -308,13 +329,20 @@
 			</section>
 		{/if}
 
+		{#if pick}
+			<p class="mb-4 flex items-center gap-3 rounded-xl bg-white px-4 py-2.5 text-sm text-gray-700 ring-1 ring-gold-300">
+				<span class="flex-1">{t('tournament.swapHint', { name: pickName ?? '' })}</span>
+				<button class="btn btn-ghost btn-sm" onclick={() => (pick = null)}>{t('common.cancel')}</button>
+			</p>
+		{/if}
 		<div class="-mx-4 flex gap-5 overflow-x-auto px-4 pb-4">
 			{#each columns as fixtures (`${fixtures[0].bracket}-${fixtures[0].round}`)}
 				<div class="flex w-72 flex-none flex-col gap-3">
 					<h3 class="eyebrow border-b border-gray-200 pb-2">{roundLabel(fixtures[0].round_label)}</h3>
 					<div class="flex flex-1 flex-col justify-around gap-3">
 						{#each fixtures as f (f.id)}
-							<FixtureCard fixture={f} tournament={tour} {tables} onchange={load} />
+							<FixtureCard fixture={f} tournament={tour} {tables} onchange={load} swappable={swappable(f)}
+									picked={pick?.fixture.id === f.id ? pick.side : null} picking={!!pick} onpick={(side) => pickSlot(f, side)} />
 						{/each}
 					</div>
 				</div>

@@ -47,6 +47,8 @@
     not_a_reserve: "Esse jogador não é suplente de %{team}"
     fixture_match_live: "Está a ser jogada uma partida deste confronto"
     next_fixture_started: "O confronto seguinte já começou"
+    swap_first_round: "Só se podem trocar posições da 1.ª ronda de uma eliminatória"
+    swap_played: "Um destes confrontos já começou ou foi decidido"
     lineup_before_start: "A formação só pode ser alterada antes de a partida começar"
     players_per_side:
       one: "%{kind} precisa de %{count} jogador por lado"

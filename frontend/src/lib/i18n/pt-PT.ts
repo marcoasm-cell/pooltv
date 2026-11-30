@@ -248,6 +248,10 @@ const ptPT = {
 	'fixture.noTable': 'Sem mesa',
 	'fixture.scoreOn': 'Pontuar em {table} →',
 	'fixture.decider': 'Empate · adicionar encontro de desempate',
+	'fixture.swap': 'Trocar posição',
+	'fixture.swapWith': 'Trocar com {name}',
+	'fixture.swapCancel': 'Cancelar troca',
+	'tournament.swapHint': 'A trocar {name}: clique ⇄ na posição de destino.',
 
 	'settings.eyebrow': 'Clube',
 	'settings.title': 'Definições',
