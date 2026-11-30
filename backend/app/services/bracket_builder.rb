@@ -1,6 +1,6 @@
 # Creates the fixtures of a tournament from its entries and places the
-# entries in the first round. Byes are given to the top seeds and resolve
-# themselves as walkovers.
+# entries in the first round: where the saved draw puts them, or else byes go
+# to the top seeds and the rest is drawn. Byes resolve themselves as walkovers.
 class BracketBuilder
   def initialize(tournament)
     @tournament = tournament
@@ -17,6 +17,24 @@ class BracketBuilder
     end
   end
 
+  def self.bracket_size(count)
+    size = 2
+    size *= 2 while size < count
+    size
+  end
+
+  # Entry (nil for a bye) of every first-round position of an elimination
+  # bracket: the saved draw when every entry has a valid position, or else
+  # top seeds apart and the rest at random
+  def draw(saved: true)
+    positions = @entries.map(&:draw_position)
+    if saved && positions.all? && positions.uniq.size == positions.size && positions.all? { |p| p.between?(1, bracket_size) }
+      Array.new(bracket_size).tap { |list| @entries.each { |e| list[e.draw_position - 1] = e } }
+    else
+      self.class.seed_order(bracket_size).map { |s| @entries[s - 1] }
+    end
+  end
+
   # 1, 2 → 1, 4, 2, 3 → 1, 8, 4, 5, 2, 7, 3, 6: top seeds meet as late as possible
   def self.seed_order(size)
     order = [ 1 ]
@@ -27,9 +45,7 @@ class BracketBuilder
   private
 
   def bracket_size
-    size = 2
-    size *= 2 while size < @entries.size
-    size
+    self.class.bracket_size(@entries.size)
   end
 
   def fixture(bracket, round, position)
@@ -59,10 +75,10 @@ class BracketBuilder
   end
 
   def place_first_round(first_round)
-    order = self.class.seed_order(bracket_size)
+    positions = draw
     first_round.each_with_index do |f, i|
       %w[home away].each_with_index do |slot, s|
-        entry = @entries[order[i * 2 + s] - 1]
+        entry = positions[i * 2 + s]
         entry ? f.place!(slot, entry) : f.mark_bye!(slot)
       end
     end

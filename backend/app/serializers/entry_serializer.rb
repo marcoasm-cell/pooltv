@@ -5,7 +5,7 @@ module EntrySerializer
     return unless entry
 
     {
-      id: entry.id, seed: entry.seed, name: entry.full_name, display_name: entry.display_name,
+      id: entry.id, seed: entry.seed, draw_position: entry.draw_position, name: entry.full_name, display_name: entry.display_name,
       player: entry.player && PlayerSerializer.call(entry.player),
       team: entry.team && TeamSerializer.call(entry.team),
       lineup: lineup(entry)

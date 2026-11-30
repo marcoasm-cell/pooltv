@@ -40,6 +40,9 @@ Rails.application.routes.draw do
         post :end_early
         post :archive
         post :unarchive
+        post :draw
+        post :swap_draw
+        post :clear_draw
       end
       resources :entries, only: %i[create update destroy]
     end

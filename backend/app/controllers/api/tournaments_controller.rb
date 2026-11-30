@@ -52,6 +52,25 @@ class Api::TournamentsController < ApplicationController
     render json: TournamentSerializer.call(@tournament.reload, details: true)
   end
 
+  # First-round draw of an elimination bracket, before the start
+  def draw
+    @tournament.draw!
+    render json: TournamentSerializer.call(@tournament, details: true)
+  end
+
+  # { a:, b: } positions (1-based) whose entries or byes swap places
+  def swap_draw
+    @tournament.swap_draw!(params.require(:a), params.require(:b))
+    render json: TournamentSerializer.call(@tournament, details: true)
+  end
+
+  def clear_draw
+    raise Errors::InvalidState, I18n.t("app_errors.draw_before_start") unless @tournament.draft?
+
+    @tournament.clear_draw!
+    render json: TournamentSerializer.call(@tournament, details: true)
+  end
+
   def archive
     @tournament.archive!
     render json: TournamentSerializer.call(@tournament, details: true)

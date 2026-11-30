@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -59,6 +59,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_130000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.jsonb "lineup", default: {}, null: false
+    t.integer "draw_position"
     t.index ["player_id"], name: "index_entries_on_player_id"
     t.index ["team_id"], name: "index_entries_on_team_id"
     t.index ["tournament_id", "player_id"], name: "index_entries_on_tournament_id_and_player_id", unique: true, where: "(player_id IS NOT NULL)"

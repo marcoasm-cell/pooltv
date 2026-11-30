@@ -80,6 +80,8 @@
 		try {
 			await fn(tour!.entries!);
 			tour!.entries!.sort(bySeed);
+			// The server clears the draw on any entry or seed change
+			for (const e of tour!.entries!) e.draw_position = null;
 		} catch (e) {
 			error = errorMessage(e);
 		}
@@ -170,6 +172,29 @@
 		run(() => api(`/fixtures/${from.fixture.id}/swap`, { body: { slot: from.side, other_fixture_id: fixture.id, other_slot: side } }));
 	}
 	const pickName = $derived(pick && (pick.fixture[pick.side]?.display_name ?? t('fixture.bye')));
+
+	// Draw before the start (elimination only): position → entry, null = bye
+	const elimination = $derived(tour?.format === 'single_elimination' || tour?.format === 'double_elimination');
+	const drawPositions = $derived.by(() => {
+		const entries = tour?.entries ?? [];
+		if (!elimination || !entries.length || entries.some((e) => !e.draw_position)) return null;
+		let size = 2;
+		while (size < entries.length) size *= 2;
+		const list: (Entry | null)[] = Array(size).fill(null);
+		for (const e of entries) list[e.draw_position! - 1] = e;
+		return list;
+	});
+	let drawPick = $state<number | null>(null);
+	const makeDraw = () =>
+		(!drawPositions || confirm(t('tournament.draw.confirmRedo'))) &&
+		run(() => api(`/tournaments/${id}/draw`, { method: 'POST' })).then(() => (drawPick = null));
+	const clearDraw = () => run(() => api(`/tournaments/${id}/clear_draw`, { method: 'POST' })).then(() => (drawPick = null));
+	function pickPosition(position: number) {
+		const from = drawPick;
+		drawPick = from === null ? position : null;
+		if (from !== null && from !== position)
+			run(() => api(`/tournaments/${id}/swap_draw`, { body: { a: from, b: position } }));
+	}
 
 	// Bracket columns: one per bracket + round
 	const columns = $derived.by(() => {
@@ -306,6 +331,47 @@
 				</div>
 			{/if}
 		</section>
+
+		{#if elimination && entryCount >= 2}
+			<section class="card mt-6 p-6">
+				<div class="mb-3 flex flex-wrap items-center gap-2">
+					<h2 class="flex-1 text-lg">{t('tournament.draw.title')}</h2>
+					{#if session.canManage}
+						{#if drawPositions}<button class="btn btn-ghost btn-sm" onclick={clearDraw}>{t('tournament.draw.clear')}</button>{/if}
+						<button class="btn btn-ghost btn-sm" onclick={makeDraw}>{drawPositions ? t('tournament.draw.redo') : t('tournament.draw.make')}</button>
+					{/if}
+				</div>
+				{#if !drawPositions}
+					<p class="text-sm text-gray-500">{t('tournament.draw.none')}</p>
+				{:else}
+					{#if session.canManage}
+						<p class="mb-4 text-sm text-gray-500">
+							{drawPick === null ? t('tournament.draw.note') : t('tournament.swapHint', { name: drawPositions[drawPick - 1]?.name ?? t('fixture.bye') })}
+						</p>
+					{/if}
+					<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+						{#each Array(drawPositions.length / 2) as _, game (game)}
+							<div class="overflow-hidden rounded-xl text-sm ring-1 ring-gray-200">
+								<div class="eyebrow bg-gray-50 px-3 py-1.5 text-[10px]!">{t('tournament.draw.game', { n: game + 1 })}</div>
+								{#each [game * 2 + 1, game * 2 + 2] as position (position)}
+									{@const entry = drawPositions[position - 1]}
+									{@const name = entry?.name ?? t('fixture.bye')}
+									{@const title = drawPick === position ? t('fixture.swapCancel') : drawPick !== null ? t('fixture.swapWith', { name }) : t('fixture.swap')}
+									<div class="flex items-center gap-2 border-t border-gray-100 px-3 py-2 {drawPick === position ? 'bg-gold-100/50' : ''}">
+										<span class="flex-1 truncate" class:text-gray-400={!entry}>{name}</span>
+										{#if entry?.seed}<span class="text-[10px] font-semibold text-gray-400 tabular-nums">#{entry.seed}</span>{/if}
+										{#if session.canManage}
+											<button class="rounded px-1 text-xs font-semibold transition {drawPick === position ? 'text-gold-600' : drawPick !== null ? 'text-gray-600 hover:bg-gold-100/50 hover:text-gray-950' : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700'}"
+												{title} aria-label={title} aria-pressed={drawPick === position} onclick={() => pickPosition(position)}>⇄</button>
+										{/if}
+									</div>
+								{/each}
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</section>
+		{/if}
 	{:else}
 		{#if tour.standings}
 			<section class="card mb-8 overflow-x-auto p-6">

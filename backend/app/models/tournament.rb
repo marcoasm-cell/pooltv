@@ -16,6 +16,8 @@ class Tournament < ApplicationRecord
   before_validation :default_target
   # Start, reset, end: the public page loads the tournament again
   after_commit :broadcast_public, on: :update
+  # A draw only fits the format it was made for
+  after_update :clear_draw!, if: :saved_change_to_format?
 
   validates :name, presence: true
   validates :kind, inclusion: { in: KINDS }
@@ -56,6 +58,51 @@ class Tournament < ApplicationRecord
       BracketBuilder.new(self).build!
       update!(status: "running")
     end
+  end
+
+  # First-round draw of an elimination bracket, chosen before the start and
+  # used by BracketBuilder when every entry has a position
+  def drawn?
+    elimination? && entries.any? && entries.all?(&:draw_position)
+  end
+
+  # Draws the first round now (top seeds apart, the rest at random) so it can
+  # be looked at and changed before the start
+  def draw!
+    raise Errors::InvalidState, I18n.t("app_errors.draw_before_start") unless draft?
+    raise Errors::InvalidState, I18n.t("app_errors.draw_elimination") unless elimination?
+    raise Errors::InvalidState, I18n.t("app_errors.min_entries") if entries.count < 2
+
+    transaction do
+      BracketBuilder.new(self).draw(saved: false).each_with_index do |entry, i|
+        entry&.update!(draw_position: i + 1)
+      end
+    end
+    entries.reset
+  end
+
+  # Swaps what two positions of the draw hold (an entry or a bye)
+  def swap_draw!(a, b)
+    raise Errors::InvalidState, I18n.t("app_errors.draw_before_start") unless draft?
+    raise Errors::InvalidState, I18n.t("app_errors.no_draw") unless drawn?
+
+    size = BracketBuilder.bracket_size(entries.size)
+    a, b = [ a, b ].map { |p| Integer(p, exception: false) }
+    raise Errors::InvalidState, I18n.t("app_errors.draw_position", size:) unless [ a, b ].all? { |p| p&.between?(1, size) }
+    return if a == b
+
+    transaction do
+      first, second = entries.find_by(draw_position: a), entries.find_by(draw_position: b)
+      first&.update!(draw_position: b)
+      second&.update!(draw_position: a)
+    end
+    entries.reset
+  end
+
+  # Back to drawing at the start
+  def clear_draw!
+    entries.where.not(draw_position: nil).update_all(draw_position: nil)
+    entries.reset
   end
 
   # Back to draft, throwing away every fixture and match

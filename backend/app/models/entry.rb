@@ -7,6 +7,11 @@ class Entry < ApplicationRecord
   validate :participant_matches_kind
   validate :not_entered_twice
 
+  # A new entrant, one fewer or a new seed makes the saved draw obsolete
+  after_create :clear_draw
+  after_destroy :clear_draw
+  after_update :clear_draw, if: :saved_change_to_seed?
+
   def display_name
     (team || player)&.display_name
   end
@@ -16,6 +21,10 @@ class Entry < ApplicationRecord
   end
 
   private
+
+  def clear_draw
+    tournament.clear_draw!
+  end
 
   # Also kept by a unique index; this gives a readable error, e.g. on a double click
   def not_entered_twice

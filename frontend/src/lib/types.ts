@@ -152,6 +152,8 @@ export interface PoolTable {
 export interface Entry {
 	id: number;
 	seed: number | null;
+	/** First-round position chosen before the start (1 = home of game 1) */
+	draw_position: number | null;
 	name: string;
 	display_name: string;
 	player: Player | null;

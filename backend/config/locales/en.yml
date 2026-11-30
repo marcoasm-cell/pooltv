@@ -49,6 +49,10 @@ en:
     next_fixture_started: "The next fixture has already started"
     swap_first_round: "Only first-round slots of an elimination bracket can be swapped"
     swap_played: "One of these fixtures has already started or been decided"
+    draw_before_start: "The draw can only change before the start"
+    draw_elimination: "Only elimination brackets have a draw beforehand"
+    no_draw: "Make the draw first"
+    draw_position: "Positions go from 1 to %{size}"
     lineup_before_start: "Lineup can only change before the match starts"
     players_per_side:
       one: "%{kind} needs %{count} player per side"
