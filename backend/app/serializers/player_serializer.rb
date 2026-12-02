@@ -2,7 +2,7 @@ module PlayerSerializer
   module_function
 
   def call(player)
-    { id: player.id, name: player.name, nickname: player.nickname, display_name: player.display_name, country_code: player.country_code,
+    { id: player.id, name: player.name, nickname: player.nickname, display_name: player.display_name, country_code: player.country_code, favorite: player.favorite,
       fpb_license: player.fpb_license, fpb_club: player.fpb_club, photo_url: photo_path(player) }
   end
 

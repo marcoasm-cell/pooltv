@@ -17,9 +17,12 @@ class Api::FixturesController < ApplicationController
     render json: FixtureSerializer.call(@fixture.reload)
   end
 
-  # Standalone team match: { side, slot (0-based position), player_id }
+  # Standalone team match: { side, slot (0-based position), player_id, live }.
+  # live: the game in play in that position changes player too (a substitution
+  # forgotten before it started)
   def substitute
-    @fixture.substitute!(params.require(:side), params.require(:slot), params.require(:player_id))
+    @fixture.substitute!(params.require(:side), params.require(:slot), params.require(:player_id),
+                         include_live: ActiveModel::Type::Boolean.new.cast(params[:live]) || false)
     render json: FixtureSerializer.call(@fixture.reload)
   end
 

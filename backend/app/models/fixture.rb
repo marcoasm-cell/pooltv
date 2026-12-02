@@ -97,7 +97,7 @@ class Fixture < ApplicationRecord
   # Standalone team match: puts a bench player in a lineup position for every
   # game of that position not started yet. Reserves may go into any position;
   # a starter taken off may only come back into the position they started in.
-  def substitute!(side, slot, player_id)
+  def substitute!(side, slot, player_id, include_live: false)
     raise ArgumentError, I18n.t("app_errors.unknown_side", side:) unless side.in?(SLOTS)
     raise Errors::InvalidState, I18n.t("app_errors.fixture_status", status: I18n.t("fixture_statuses.#{status}")) unless status.in?(%w[ready live])
 
@@ -125,13 +125,13 @@ class Fixture < ApplicationRecord
 
       pairings = TeamMatchBuilder.pairings(slots.size)
       position = side == "home" ? 0 : 1
-      matches.select(&:scheduled?).each do |m|
+      matches.select { |m| m.scheduled? || (include_live && m.live?) }.each do |m|
         pairing = pairings[m.rubber_number.to_i - 1]
         next unless pairing && pairing[position] == slot
 
         lineup_ids = SLOTS.to_h { |s| [ s.to_sym, m.side_players(s).map(&:id) ] }
         lineup_ids[side.to_sym] = [ player_id ]
-        m.set_lineup!(**lineup_ids)
+        m.live? ? m.substitute_players!(**lineup_ids) : m.set_lineup!(**lineup_ids)
       end
     end
     touch # broadcast the new lineup

@@ -101,7 +101,7 @@
 							}}>
 							<option value="">{t('teams.addPlayer')}</option>
 							{#each players.filter((p) => !roster.some((r) => r.player_id === p.id)) as p (p.id)}
-								<option value={p.id}>{p.name}</option>
+								<option value={p.id}>{p.favorite ? '★ ' : ''}{p.name}</option>
 							{/each}
 						</select>
 						<button class="link-danger px-2" onclick={() => remove(team)}>{t('teams.delete')}</button>

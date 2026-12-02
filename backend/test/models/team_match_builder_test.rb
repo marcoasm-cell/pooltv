@@ -97,6 +97,18 @@ class TeamMatchBuilderTest < ActiveSupport::TestCase
     assert_equal [ @home_reserves[0].id, *@h[1..].map(&:id) ], f.home_entry.reload.lineup["slots"]
   end
 
+  test "a substitution forgotten before a game can still go into the game in play" do
+    t = build(home_order: @h.map(&:id), away_order: @a.map(&:id), home_reserves: @home_reserves.map(&:id))
+    f = t.fixtures.first
+    first = f.matches.first
+    first.start!(table: table, breaking_side: "home")
+
+    f.substitute!("home", 0, @home_reserves[0].id, include_live: true)
+    assert_equal [ @home_reserves[0] ] * 4, home_players(f, 0)
+    assert first.reload.live?
+    assert_equal @a[0], first.side_players("away").first
+  end
+
   test "a replaced starter only comes back into their own position" do
     t = build(home_order: @h.map(&:id), away_order: @a.map(&:id), home_reserves: @home_reserves.map(&:id))
     f = t.fixtures.first

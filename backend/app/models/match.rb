@@ -95,6 +95,16 @@ class Match < ApplicationRecord
     self
   end
 
+  # A substitution in the game in play (forgotten before it started): other
+  # players, same score
+  def substitute_players!(home:, away:)
+    raise Errors::InvalidState, I18n.t("app_errors.lineup_before_start") unless scheduled? || live?
+
+    transaction { replace_players!(home:, away:) }
+    touch # broadcast the new players to the scoreboard and the TV
+    self
+  end
+
   # Sets the result by hand: a game played away from the scoreboard, or a
   # result corrected afterwards. home/away (player ids) also change who
   # played it, e.g. a substitution nobody recorded at the table. The game

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -171,6 +171,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_120000) do
     t.integer "fpb_license"
     t.string "fpb_club"
     t.string "fpb_photo"
+    t.boolean "favorite", default: false, null: false
     t.index ["account_id", "fpb_license"], name: "index_players_on_account_id_and_fpb_license", unique: true, where: "(fpb_license IS NOT NULL)"
     t.index ["account_id"], name: "index_players_on_account_id"
   end

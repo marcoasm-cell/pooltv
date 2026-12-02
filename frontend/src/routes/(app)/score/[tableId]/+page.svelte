@@ -49,17 +49,30 @@
 	$effect(() => {
 		load();
 		let timer: ReturnType<typeof setTimeout>;
+		// Creating a team match queues many games at once; reload once
+		const reload = () => {
+			clearTimeout(timer);
+			timer = setTimeout(load, 150);
+		};
 		const off = live.on((msg) => {
-			if (msg.type === 'table' && msg.table.id === tableId) table = { ...table, ...msg.table };
-			if (msg.type === 'match' && msg.match.pool_table_id === tableId && msg.match.status === 'scheduled') {
-				// Creating a team match queues many games at once; reload once
-				clearTimeout(timer);
-				timer = setTimeout(load, 150);
+			if (msg.type === 'table' && msg.table.id === tableId) {
+				// The table broadcast has no queue: when its next match is not the head of
+				// ours, the queue changed somewhere else (started/finished on another device)
+				if ((msg.table.next_match?.id ?? null) !== (table?.queue?.[0]?.id ?? null)) reload();
+				table = { ...table, ...msg.table };
+			}
+			if (msg.type === 'match') {
+				const queued = table?.queue?.some((q) => q.id === msg.match.id);
+				if (queued || (msg.match.pool_table_id === tableId && msg.match.status === 'scheduled')) reload();
 			}
 		}, load);
+		// A tablet that slept may have missed messages without the socket noticing
+		const onVisible = () => document.visibilityState === 'visible' && load();
+		document.addEventListener('visibilitychange', onVisible);
 		return () => {
 			clearTimeout(timer);
 			off();
+			document.removeEventListener('visibilitychange', onVisible);
 		};
 	});
 
@@ -117,9 +130,13 @@
 
 	// Standalone team match: after each round (4 games with 4 players a side)
 	// the scorer gets a card to make substitutions before the next game.
+	// Forgotten? It also opens during a game, and then the game in play changes
+	// player too (same score).
 	let fixture = $state<Fixture | null>(null);
 	let subsDone = $state<string[]>([]);
-	const fixtureId = $derived(!playing && nextMatch?.team_match ? nextMatch.fixture_id : null);
+	let liveSubs = $state(false);
+	const subsMatch = $derived(playing ? m : nextMatch);
+	const fixtureId = $derived(subsMatch?.team_match ? subsMatch.fixture_id : null);
 	$effect(() => {
 		const id = fixtureId;
 		if (!id) return void (fixture = null);
@@ -132,22 +149,29 @@
 	const subsKey = $derived.by(() => {
 		const f = fixture;
 		const size = f?.home?.lineup?.slots.length ?? 0;
-		if (!f || !size || !f.away?.lineup || !(f.status === 'ready' || f.status === 'live')) return null;
+		if (playing || !f || !size || !f.away?.lineup || !(f.status === 'ready' || f.status === 'live')) return null;
 		const matches = f.matches ?? [];
 		const played = matches.filter((x) => x.status === 'finished').length;
 		if (!played || played % size || !matches.some((x) => x.status === 'scheduled')) return null;
 		return `${f.id}:${played}`;
 	});
 	// Shown as a popup when the round ends; once closed, a button reopens it
-	const showSubs = $derived(!!subsKey && !subsDone.includes(subsKey));
-	const closeSubs = () => subsKey && (subsDone = [...subsDone, subsKey]);
+	const canSubLive = $derived(playing && !!fixture?.home?.lineup && !!fixture?.away?.lineup && (fixture.status === 'ready' || fixture.status === 'live'));
+	const showSubs = $derived((!!subsKey && !subsDone.includes(subsKey)) || (liveSubs && canSubLive));
+	$effect(() => {
+		if (!playing) liveSubs = false;
+	});
+	const closeSubs = () => {
+		liveSubs = false;
+		if (subsKey) subsDone = [...subsDone, subsKey];
+	};
 	const openSubs = () => (subsDone = subsDone.filter((k) => k !== subsKey));
 	async function substitute(side: Side, slot: number, playerId: string) {
 		if (!playerId || !fixture) return;
 		busy = true;
 		error = '';
 		try {
-			fixture = await api<Fixture>(`/fixtures/${fixture.id}/substitute`, { body: { side, slot, player_id: Number(playerId) } });
+			fixture = await api<Fixture>(`/fixtures/${fixture.id}/substitute`, { body: { side, slot, player_id: Number(playerId), live: playing } });
 			await load(); // the next games on this table now show the new player
 		} catch (e) {
 			error = errorMessage(e);
@@ -343,7 +367,7 @@
 		<!-- Undo only with something to undo; "X wins" only when a tap doesn't already end the game -->
 		{@const canUndo = pointsMode || m.home.score + m.away.score > 0}
 		{@const canConcede = pointsMode || m.target > 1}
-		{#if canUndo || canConcede}
+		{#if canUndo || canConcede || canSubLive}
 			<div class="mt-3 flex flex-wrap items-center justify-center gap-2">
 				{#if canUndo}
 					<button class="btn btn-ghost-dark py-3.5" {disabled} onclick={undo}>
@@ -356,6 +380,11 @@
 							{@render trophy('h-4 w-4')}{t('score.wins', { name: m[side].name })}
 						</button>
 					{/each}
+				{/if}
+				{#if canSubLive}
+					<button class="btn btn-ghost-dark py-3.5" {disabled} onclick={() => (liveSubs = true)}>
+						⇄ {t('score.subsTitle')}
+					</button>
 				{/if}
 			</div>
 		{/if}
@@ -448,7 +477,7 @@
 				<h2 class="font-condensed! text-[15px] font-bold! tracking-[0.16em]! text-gold-300 uppercase">{t('score.subsTitle')}</h2>
 				<span class="text-sm text-white/60">{t('score.subsPlayed', { n: played, total: fixture.matches?.length ?? 0 })}</span>
 			</div>
-			<p class="mb-5 text-sm text-white/70">{t('score.subsHint')}</p>
+			<p class="mb-5 text-sm text-white/70">{t(playing ? 'score.subsLiveHint' : 'score.subsHint')}</p>
 			{#if error}<p class="mb-4 rounded-xl border border-red-500/30 bg-red-500/15 px-4 py-2.5 text-sm font-medium text-red-200">{error}</p>{/if}
 			<div class="grid gap-4 sm:grid-cols-2">
 				{#each SIDES as side (side)}
@@ -461,11 +490,13 @@
 						<div class="space-y-2">
 							{#each lineup?.slots ?? [] as slot, i (i)}
 								{@const options = (lineup?.bench ?? []).filter((p) => p.reserve || p.starter_slot === i)}
-								<div class="flex items-center gap-3">
+								{@const inPlay = playing && !!m?.[side].players.some((p) => p.id === slot.current.id)}
+								<div class="-mx-2 flex items-center gap-3 rounded-lg px-2 {inPlay ? 'bg-white/[0.06] py-1' : ''}">
 									<span class="w-6 font-condensed font-bold text-white/50 tabular-nums">{i + 1}º</span>
 									<span class="min-w-0 flex-1 truncate">
 										{slot.current.display_name}
 										{#if slot.current.id !== slot.starter.id}<span class="text-xs text-white/50">⇄ {slot.starter.display_name}</span>{/if}
+										{#if inPlay}<span class="ml-1 text-xs font-semibold text-gold-300">· {t('score.subsInPlay')}</span>{/if}
 									</span>
 									{#if options.length}
 										<select class="rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-sm text-white" value="" {disabled}

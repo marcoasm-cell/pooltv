@@ -3,7 +3,7 @@ class Api::PlayersController < ApplicationController
   before_action :set_player, except: %i[index create]
 
   def index
-    players = current_account.players.with_attached_photo.order(:name)
+    players = current_account.players.with_attached_photo.order(favorite: :desc, name: :asc)
     players = players.where("name ILIKE :q OR nickname ILIKE :q", q: "%#{Player.sanitize_sql_like(params[:q])}%") if params[:q].present?
     render json: players.map { |p| PlayerSerializer.call(p) }
   end
@@ -33,6 +33,6 @@ class Api::PlayersController < ApplicationController
   end
 
   def player_params
-    params.permit(:name, :nickname, :country_code)
+    params.permit(:name, :nickname, :country_code, :favorite)
   end
 end

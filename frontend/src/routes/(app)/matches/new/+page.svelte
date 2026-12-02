@@ -407,7 +407,7 @@
 													else lineup[side][i] = Number(v);
 												}}>
 												<option value={0} disabled>{t('newMatch.pickPlayer')}</option>
-												{#each players as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+												{#each players as p (p.id)}<option value={p.id}>{p.favorite ? '★ ' : ''}{p.name}</option>{/each}
 												<option value="new">{t('newMatch.newPlayerOpt')}</option>
 											</select>
 										</div>

@@ -12,6 +12,8 @@ export interface Player {
 	nickname: string | null;
 	display_name: string;
 	country_code: string | null;
+	/** Favourites come first in every list (the API already sorts them) */
+	favorite: boolean;
 	fpb_license: number | null;
 	fpb_club: string | null;
 	/** Path on the API of a square photo; use with photoUrl() */

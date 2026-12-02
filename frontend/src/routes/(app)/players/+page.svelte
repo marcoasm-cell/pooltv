@@ -38,6 +38,7 @@
 	};
 	const save = (p: Player, field: 'name' | 'nickname', value: string) =>
 		run(() => api(`/players/${p.id}`, { method: 'PATCH', body: { [field]: value } }));
+	const toggleFavorite = (p: Player) => run(() => api(`/players/${p.id}`, { method: 'PATCH', body: { favorite: !p.favorite } }));
 	const remove = (p: Player) => confirm(t('common.confirmRemove', { name: p.name })) && run(() => api(`/players/${p.id}`, { method: 'DELETE' }));
 </script>
 
@@ -66,6 +67,11 @@
 	<div class="divide-y divide-gray-200">
 		{#each filtered as p (p.id)}
 			<div class="flex items-center gap-3 px-4 py-2 transition hover:bg-gray-50">
+				<button type="button" class="-mx-1 w-5 shrink-0 text-lg leading-none transition disabled:cursor-default {p.favorite ? 'text-gold-500' : 'text-gray-300 hover:text-gold-400'}"
+					disabled={!session.canManage} onclick={() => toggleFavorite(p)} aria-pressed={p.favorite}
+					title={p.favorite ? t('players.unfavorite') : t('players.favorite')} aria-label={p.favorite ? t('players.unfavorite') : t('players.favorite')}>
+					{p.favorite ? '★' : '☆'}
+				</button>
 				{#if p.photo_url}
 					<img src={photoUrl(p.photo_url)} alt="" loading="lazy" class="h-8 w-8 shrink-0 rounded-full bg-gray-200 object-cover" />
 				{:else}

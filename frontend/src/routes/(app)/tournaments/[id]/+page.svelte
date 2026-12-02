@@ -217,38 +217,130 @@
 	// Start needs 2 entries (exactly 2 for a friendly)
 	const entryCount = $derived(tour?.entries?.length ?? 0);
 	const canStart = $derived(tour?.format === 'friendly' ? entryCount === 2 : entryCount >= 2);
+	const startBlocked = $derived.by(() => {
+		if (!tour || canStart) return '';
+		const what = tour.kind === 'team' ? t('tournament.teams').toLowerCase() : t('tournament.players').toLowerCase();
+		return tour.format === 'friendly' ? t('tournament.startNeedsExactly', { what }) : t('tournament.startNeeds', { what, n: 2 - entryCount });
+	});
+	// Enter in the search box adds the first match
+	function addFirst(e: KeyboardEvent) {
+		if (e.key !== 'Enter' || !matching.length) return;
+		e.preventDefault();
+		addEntry(matching[0].id);
+		query = '';
+	}
+
+	// Pairings decided so far (byes and void ones left out)
+	const progress = $derived.by(() => {
+		const real = (tour?.fixtures ?? []).filter((f) => f.status !== 'void' && !f.home_bye && !f.away_bye);
+		return { done: real.filter((f) => f.status === 'finished').length, total: real.length };
+	});
+
+	// Less used and destructive actions live in a "more" menu, away from the main one
+	let menu = $state(false);
+	const menuAct = (fn: () => unknown) => () => {
+		menu = false;
+		fn();
+	};
+
+	// The name can be changed at any time
+	let renaming = $state(false);
+	let newName = $state('');
+	const startRename = () => {
+		newName = tour!.name;
+		renaming = true;
+	};
+	function saveName() {
+		const name = newName.trim();
+		renaming = false;
+		if (name && name !== tour!.name) run(() => api(`/tournaments/${id}`, { method: 'PATCH', body: { name } }));
+	}
+	const focus = (el: HTMLInputElement) => {
+		el.focus();
+		el.select();
+	};
+	const statusStyle = { draft: 'bg-gray-100 text-gray-600 ring-gray-200', running: 'bg-white text-gray-700 ring-gray-200', finished: 'bg-white text-gray-600 ring-gray-200' };
 </script>
 
+<svelte:window onclick={() => (menu = false)} onkeydown={(e) => e.key === 'Escape' && (menu = false)} />
+
 {#if tour}
-	<header class="mb-8 flex flex-wrap items-end gap-3">
-		<div class="flex-1">
+	<header class="mb-8 flex flex-wrap items-end gap-x-6 gap-y-4">
+		<div class="min-w-0 flex-1 basis-80">
 			<a href="/tournaments" class="eyebrow mb-1 inline-block hover:underline">{t('tournament.back')}</a>
-			<h1 class="page-title">{tour.name}</h1>
-			<div class="mt-3 flex flex-wrap gap-1.5 text-xs">
+			{#if renaming}
+				<input class="page-title -mx-2 w-full rounded-lg border border-gold-400 bg-white px-2 py-0.5 outline-none" bind:value={newName} use:focus
+					aria-label={t('tournament.rename')} onblur={saveName}
+					onkeydown={(e) => (e.key === 'Enter' ? e.currentTarget.blur() : e.key === 'Escape' && ((newName = tour!.name), (renaming = false)))} />
+			{:else}
+				<h1 class="page-title group flex items-baseline gap-2">
+					<span class="min-w-0 break-words">{tour.name}</span>
+					{#if session.canManage}
+						<button class="shrink-0 rounded-md p-1 text-gray-300 transition group-hover:text-gray-500 hover:bg-gray-100 hover:text-gray-800!"
+							onclick={startRename} title={t('tournament.rename')} aria-label={t('tournament.rename')}>
+							<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" /></svg>
+						</button>
+					{/if}
+				</h1>
+			{/if}
+			<div class="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+				<span class="flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold ring-1 {statusStyle[tour.status]}">
+					{#if tour.status === 'running'}<span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>{/if}<span class="inline-block first-letter:uppercase">{t(`status.${tour.status}`)}</span>
+				</span>
 				{#each [tour.game_type.name, tour.game_type.scoring_mode === 'points' ? t('tournament.toPoints', { n: tour.target }) : t('common.raceTo', { n: tour.target }), ...(tour.format === 'friendly' ? [] : [formatLabel(tour.format)]), ...(tour.kind === 'team' ? [t('tournament.teamsChip', { format: teamFormat })] : [])] as chip (chip)}
 					<span class="rounded-full bg-white px-2.5 py-1 font-medium text-gray-600 ring-1 ring-gray-200">{chip}</span>
 				{/each}
 			</div>
+			{#if tour.status !== 'draft' && progress.total}
+				<div class="mt-4 flex max-w-sm items-center gap-3 text-xs text-gray-500">
+					<div class="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200">
+						<div class="h-full rounded-full bg-gold-400 transition-all" style:width="{(progress.done / progress.total) * 100}%"></div>
+					</div>
+					<span class="shrink-0 tabular-nums">{t('tournament.progress', progress)}</span>
+				</div>
+			{/if}
 		</div>
-		{#if sheets}
-			<button class="btn btn-ghost btn-sm" disabled={sheetBusy} onclick={downloadSheets}>
-				<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" /></svg>
-				{sheetBusy ? t('score.sheetBusy') : sheets === 1 ? t('score.sheet') : t('tournament.sheets', { n: sheets })}
-			</button>
-		{/if}
-		{#if session.canManage}
-			{#if tour.status === 'draft'}
-				<button class="btn btn-danger" onclick={remove}>{t('common.delete')}</button>
-				<button class="btn btn-primary" disabled={!canStart} onclick={start}><span class="btn-icon">▶</span>{t('tournament.start')}</button>
-			{:else}
-				{#if tour.status === 'running'}<button class="btn btn-ghost btn-sm" onclick={endEarly}>{t('tournament.end')}</button>{/if}
-				<button class="btn btn-danger btn-sm" onclick={reset}>{t('tournament.reset')}</button>
+		<div class="flex flex-wrap items-center gap-2">
+			{#if sheets}
+				<button class="btn btn-ghost btn-sm" disabled={sheetBusy} onclick={downloadSheets}>
+					<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" /></svg>
+					{sheetBusy ? t('score.sheetBusy') : sheets === 1 ? t('score.sheet') : t('tournament.sheets', { n: sheets })}
+				</button>
 			{/if}
-			{#if tour.archived_at}
-				<button class="btn btn-ghost btn-sm" onclick={unarchive}>{t('tournament.unarchive')}</button>
-			{:else if tour.status !== 'running'}
-				<button class="btn btn-ghost btn-sm" onclick={archive}>{t('tournament.archive')}</button>
+			{#if session.canManage}
+				<div class="relative">
+					<button class="btn btn-ghost btn-sm px-3!" aria-haspopup="menu" aria-expanded={menu} aria-label={t('tournament.more')} title={t('tournament.more')}
+						onclick={(e) => (e.stopPropagation(), (menu = !menu))}>
+						<svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+					</button>
+					{#if menu}
+						<div role="menu" tabindex="-1" class="absolute top-full right-0 z-20 mt-2 w-60 rounded-xl bg-white p-1.5 text-sm shadow-lg ring-1 ring-gray-200"
+							onclick={(e) => e.stopPropagation()} onkeydown={() => {}}>
+							<button role="menuitem" class="menu-item" onclick={menuAct(startRename)}>{t('tournament.rename')}</button>
+							{#if tour.archived_at}
+								<button role="menuitem" class="menu-item" onclick={menuAct(unarchive)}>{t('tournament.unarchive')}</button>
+							{:else if tour.status !== 'running'}
+								<button role="menuitem" class="menu-item" onclick={menuAct(archive)}>{t('tournament.archive')}</button>
+							{/if}
+							{#if tour.status === 'running'}
+								<button role="menuitem" class="menu-item" onclick={menuAct(endEarly)}>{t('tournament.end')}</button>
+							{/if}
+							<div class="my-1 border-t border-gray-100"></div>
+							{#if tour.status === 'draft'}
+								<button role="menuitem" class="menu-item text-red-600!" onclick={menuAct(remove)}>{t('tournament.delete')}</button>
+							{:else}
+								<button role="menuitem" class="menu-item text-red-600!" onclick={menuAct(reset)}>{t('tournament.reset')}</button>
+							{/if}
+						</div>
+					{/if}
+				</div>
+				{#if tour.status === 'draft'}
+					<button class="btn btn-primary" disabled={!canStart} title={startBlocked || null} onclick={start}><span class="btn-icon">▶</span>{t('tournament.start')}</button>
+				{/if}
 			{/if}
+		</div>
+		{#if session.canManage && tour.status === 'draft' && startBlocked}
+			<p class="w-full text-right text-xs text-gray-500">{startBlocked}</p>
 		{/if}
 	</header>
 
@@ -258,7 +350,7 @@
 	{#if error}<p class="alert-error mb-4">{error}</p>{/if}
 	{#if tour.status !== 'finished' && (session.canManage || tour.pool_table_ids?.length)}
 		{@const active = tables.filter((x) => x.active || tour!.pool_table_ids?.includes(x.id))}
-		<section class="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-white px-5 py-3 ring-1 ring-gray-200" title={t('tournament.tablesHint')}>
+		<section class="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-white px-5 py-3 ring-1 ring-gray-200">
 			<span class="eyebrow">{t('tournament.tables')}</span>
 			<div class="flex flex-wrap gap-1.5">
 				{#each active as x (x.id)}
@@ -273,6 +365,9 @@
 					{/if}
 				{/each}
 			</div>
+			{#if session.canManage}
+				<span class="text-xs text-gray-500 sm:ml-auto">{tour.pool_table_ids?.length ? t('tournament.tablesHintOn') : t('tournament.tablesHintOff')}</span>
+			{/if}
 		</section>
 	{/if}
 	{#if tour.ended_early}<p class="mb-4 text-sm text-gray-500">{t('tournament.endedEarly')}</p>{/if}
@@ -291,10 +386,11 @@
 		<section class="card grid overflow-hidden {session.canManage ? 'md:grid-cols-[3fr_2fr]' : ''}">
 			<!-- Entrants, with an optional seed -->
 			<div class="p-6">
-				<div class="mb-4 flex items-center gap-2">
+				<div class="mb-1 flex items-center gap-2">
 					<h2 class="text-lg">{tour.kind === 'team' ? t('tournament.teams') : t('tournament.players')}</h2>
 					<span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600 tabular-nums">{entryCount}</span>
 				</div>
+				<p class="mb-4 text-xs text-gray-500">{entryCount ? t('tournament.seedHint') : '\u00a0'}</p>
 				<ul class="divide-y divide-gray-100">
 					{#each tour.entries ?? [] as e (e.id)}
 						<li class="group flex items-center gap-3 py-1.5">
@@ -302,7 +398,7 @@
 								value={e.seed ?? ''} disabled={!session.canManage} onchange={(ev) => seed(e.id, ev.currentTarget.value)} />
 							<span class="min-w-0 flex-1 truncate font-medium">{e.name}</span>
 							{#if session.canManage}
-								<button class="grid h-7 w-7 place-items-center rounded-full text-gray-300 transition group-hover:text-gray-500 hover:bg-red-50 hover:text-red-600!"
+								<button class="grid h-8 w-8 place-items-center rounded-full text-lg text-gray-400 transition hover:bg-red-50 hover:text-red-600"
 									onclick={() => removeEntry(e.id)} aria-label={t('common.remove')} title={t('common.remove')}>×</button>
 							{/if}
 						</li>
@@ -315,17 +411,24 @@
 			<!-- Click to add -->
 			{#if session.canManage}
 				<div class="flex flex-col border-t border-gray-100 bg-gray-50 p-6 md:border-t-0 md:border-l">
-					<input class="field mb-3" type="search" bind:value={query}
+					<div class="mb-3 flex items-baseline justify-between gap-2">
+						<h3 class="eyebrow">{t('tournament.add')}</h3>
+						<span class="text-xs text-gray-400 tabular-nums">{matching.length}</span>
+					</div>
+					<input class="field mb-3" type="search" bind:value={query} onkeydown={addFirst}
+						aria-label={tour.kind === 'team' ? t('tournament.searchTeams') : t('tournament.searchPlayers')}
 						placeholder={tour.kind === 'team' ? t('tournament.searchTeams') : t('tournament.searchPlayers')} />
-					<div class="-mx-2 max-h-80 overflow-y-auto">
+					{#if query.trim() && matching.length}<p class="-mt-2 mb-3 px-1 text-xs text-gray-400">{t('tournament.enterToAdd', { name: matching[0].name })}</p>{/if}
+					<div class="-mx-2 max-h-96 overflow-y-auto">
 						{#each matching as x (x.id)}
 							<button type="button" class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-gray-700 transition hover:bg-white hover:text-gray-950 hover:shadow-sm"
 								onclick={() => addEntry(x.id)}>
 								<span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white text-xs font-bold text-gold-600 ring-1 ring-gray-200">+</span>
 								<span class="truncate">{x.name}</span>
+								{#if 'favorite' in x && x.favorite}<span class="ml-auto text-gold-500" title={t('players.isFavorite')} aria-label={t('players.isFavorite')}>★</span>{/if}
 							</button>
 						{:else}
-							<p class="px-2 py-4 text-center text-sm text-gray-400">{t('tournament.nothingToAdd')}</p>
+							<p class="px-2 py-4 text-center text-sm text-gray-400">{query.trim() ? t('tournament.noMatch', { query: query.trim() }) : t('tournament.nothingToAdd')}</p>
 						{/each}
 					</div>
 				</div>
@@ -416,11 +519,19 @@
 		</div>
 	{/if}
 {:else}
-	<p class="text-gray-500">{t('common.loading')}</p>
+	<div class="animate-pulse space-y-4" aria-busy="true" aria-label={t('common.loading')}>
+		<div class="h-3 w-24 rounded bg-gray-200"></div>
+		<div class="h-8 w-72 max-w-full rounded bg-gray-200"></div>
+		<div class="h-40 rounded-2xl bg-gray-100"></div>
+	</div>
 {/if}
 
 <style lang="postcss">
 	@reference "../../../../app.css";
+
+	.menu-item {
+		@apply flex w-full items-center rounded-lg px-3 py-2 text-left font-medium text-gray-700 transition hover:bg-gray-50 hover:text-gray-950;
+	}
 
 	.seed {
 		@apply w-11 rounded-md border border-transparent bg-gray-100 py-1 text-center text-sm font-semibold text-gray-700 tabular-nums outline-none transition;
