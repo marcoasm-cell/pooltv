@@ -91,22 +91,45 @@ class Match < ApplicationRecord
   def set_lineup!(home:, away:)
     raise Errors::InvalidState, I18n.t("app_errors.lineup_before_start") unless scheduled?
 
-    transaction do
-      match_players.destroy_all
-      { "home" => home, "away" => away }.each do |side, ids|
-        ids = Array(ids).map(&:to_i)
-        raise Errors::InvalidState, I18n.t("app_errors.players_per_side", kind: I18n.t("kinds.#{kind}"), count: players_per_side) if ids.size > players_per_side
+    transaction { replace_players!(home:, away:) }
+    self
+  end
 
-        allowed = lineup_pool(side)
-        ids.each_with_index do |pid, i|
-          player = allowed.find { |p| p.id == pid }
-          raise Errors::InvalidState, I18n.t("app_errors.player_cannot_play", player: pid, side: I18n.t("sides.#{side}")) unless player
+  # Sets the result by hand: a game played away from the scoreboard, or a
+  # result corrected afterwards. home/away (player ids) also change who
+  # played it, e.g. a substitution nobody recorded at the table. The game
+  # ends finished; a fixture it had decided is reopened first, which fails
+  # once what it fed has started.
+  def set_result!(home_score:, away_score:, home: nil, away: nil)
+    raise Errors::InvalidState, I18n.t("app_errors.tournament_ended") if tournament&.ended_early
 
-          match_players.create!(player:, side:, position: i)
-        end
-      end
+    scores = [ home_score, away_score ].map { |s| Integer(s.to_s, 10, exception: false) }
+    raise ArgumentError, I18n.t("app_errors.invalid_result") if scores.any? { |s| s.nil? || s.negative? } || scores[0] == scores[1]
+    if fixture && !finished? && !fixture.status.in?(%w[ready live])
+      raise Errors::InvalidState, I18n.t("app_errors.fixture_not_ready")
     end
-    match_players.reset
+
+    transaction do
+      lock!
+      ended_at = finished_at
+      if finished?
+        update!(status: "live", winner_side: nil)
+        fixture&.reopen_for!(self)
+      end
+      if home || away
+        replace_players!(home: home || side_players("home").map(&:id), away: away || side_players("away").map(&:id))
+      end
+      raise Errors::InvalidState, I18n.t("app_errors.sides_need_players") unless lineup_complete?
+
+      # The scoreboard history no longer adds up to this score: nothing to undo
+      match_events.active.update_all(undone_at: Time.current)
+      now = Time.current
+      update!(home_score: scores[0], away_score: scores[1], status: "finished",
+              winner_side: scores[0] > scores[1] ? "home" : "away",
+              started_at: started_at || now, finished_at: ended_at || now, queue_position: nil)
+      fixture&.match_started!
+      fixture&.match_finished!
+    end
     self
   end
 
@@ -195,6 +218,23 @@ class Match < ApplicationRecord
   end
 
   private
+
+  def replace_players!(home:, away:)
+    match_players.destroy_all
+    { "home" => home, "away" => away }.each do |side, ids|
+      ids = Array(ids).map(&:to_i)
+      raise Errors::InvalidState, I18n.t("app_errors.players_per_side", kind: I18n.t("kinds.#{kind}"), count: players_per_side) if ids.size > players_per_side
+
+      allowed = lineup_pool(side)
+      ids.each_with_index do |pid, i|
+        player = allowed.find { |p| p.id == pid }
+        raise Errors::InvalidState, I18n.t("app_errors.player_cannot_play", player: pid, side: I18n.t("sides.#{side}")) unless player
+
+        match_players.create!(player:, side:, position: i)
+      end
+    end
+    match_players.reset
+  end
 
   def reopen!
     update!(status: "live", winner_side: nil, finished_at: nil)

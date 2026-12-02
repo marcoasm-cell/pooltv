@@ -90,4 +90,49 @@ class MatchTest < ActiveSupport::TestCase
     assert_nil final.reload.home_entry
     assert_equal "live", semi.reload.status
   end
+
+  test "a result set by hand finishes an unplayed game and moves the winner on" do
+    t = individual_tournament(4, format: "single_elimination", target: 3)
+    t.start!
+    semi = t.fixtures.find_by(round: 1, position: 1)
+    m = semi.matches.first
+    m.set_result!(home_score: 1, away_score: 3)
+    assert m.finished?
+    assert_equal "away", m.winner_side
+    assert_equal "finished", semi.reload.status
+    assert_equal [ 1, 3 ], [ semi.home_score, semi.away_score ]
+    assert_equal semi.away_entry, t.fixtures.find_by(round: 2).home_entry
+    assert_raises(ArgumentError) { m.reload.set_result!(home_score: 2, away_score: 2) }
+    assert_raises(ArgumentError) { m.reload.set_result!(home_score: -1, away_score: 3) }
+  end
+
+  test "correcting a result changes the winner sent on, until the next round starts" do
+    t = individual_tournament(4, format: "single_elimination", target: 2)
+    t.start!
+    semis = t.fixtures.where(round: 1).order(:position).to_a
+    m1 = play(semis[0], "home")
+    final = t.fixtures.find_by(round: 2)
+    assert_equal semis[0].home_entry, final.home_entry
+
+    m1.reload.set_result!(home_score: 0, away_score: 2)
+    assert_equal semis[0].away_entry, final.reload.home_entry
+    assert_equal "away", m1.winner_side
+    assert_raises(Errors::InvalidState) { m1.reload.undo! } # scoreboard history is gone
+
+    play(semis[1], "home")
+    final.reload.matches.first.start!(table: table("Final"), breaking_side: "home")
+    assert_raises(Errors::InvalidState) { m1.reload.set_result!(home_score: 2, away_score: 1) }
+  end
+
+  test "a result set by hand can change who played" do
+    p1, p2, p3 = players(3)
+    m = account.matches.create!(game_type: game_type, target: 3)
+    m.set_lineup!(home: [ p1.id ], away: [ p2.id ])
+    m.start!(table: table, breaking_side: "home")
+    m.score!("home")
+    m.set_result!(home_score: 3, away_score: 2, away: [ p3.id ])
+    assert m.finished?
+    assert_equal [ p3 ], m.side_players("away")
+    assert_equal [ p1 ], m.side_players("home")
+  end
 end

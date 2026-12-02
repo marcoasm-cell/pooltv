@@ -57,6 +57,7 @@ Rails.application.routes.draw do
     resources :matches, only: %i[index show create update destroy] do
       member do
         put :lineup
+        put :result
         post :assign
         post :start
         post :score

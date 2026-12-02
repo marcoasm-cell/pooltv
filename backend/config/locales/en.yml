@@ -70,6 +70,7 @@ en:
     match_not_live: "Match is not live"
     zero_points: "Points cannot be 0"
     nothing_to_undo: "Nothing to undo"
+    invalid_result: "A result needs two different whole numbers, not negative"
     tournament_started: "Tournament already started"
     min_entries: "Needs at least 2 entries"
     friendly_entries: "A friendly has exactly 2 entries"

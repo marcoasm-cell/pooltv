@@ -59,6 +59,35 @@
 			if (team) await downloadSheet({ team: true, fixture: f, tournamentName: tournament.name, winCondition: tournament.team_win_condition });
 			else if (f.matches?.[0]) await downloadSheet({ match: { ...f.matches[0], tournament: { id: tournament.id, name: tournament.name, kind: tournament.kind, format: tournament.format }, round_label: f.round_label } });
 		});
+	// Results set by hand (admins): a game played away from the scoreboard or a
+	// result corrected afterwards, also changing who played it (a substitution)
+	const canEdit = $derived(session.canManage && !tournament.ended_early);
+	// A finished fixture shows its games only when asked, to correct them
+	let expanded = $state(false);
+	const showMatches = $derived(open || (expanded && fixture.status === 'finished'));
+	type Edit = { id: number; home: number | null; away: number | null; players: Record<'home' | 'away', string[]> };
+	let edit = $state<Edit | null>(null);
+	const startEdit = (m: Match) =>
+		(edit = {
+			id: m.id,
+			home: m.status === 'scheduled' ? null : m.home.score,
+			away: m.status === 'scheduled' ? null : m.away.score,
+			players: {
+				home: Array.from({ length: m.kind === 'doubles' ? 2 : 1 }, (_, i) => String(m.home.players[i]?.id ?? '')),
+				away: Array.from({ length: m.kind === 'doubles' ? 2 : 1 }, (_, i) => String(m.away.players[i]?.id ?? ''))
+			}
+		});
+	const saveEdit = (m: Match) => {
+		const e = edit!;
+		const body: Record<string, unknown> = { home_score: e.home, away_score: e.away };
+		// Individual tournaments always play the entry's player
+		if (team) for (const side of ['home', 'away'] as const) body[side] = e.players[side].filter(Boolean).map(Number);
+		if (m.status === 'live' && !confirm(t('fixture.confirmResultLive'))) return;
+		return run(async () => {
+			await api(`/matches/${m.id}/result`, { method: 'PUT', body });
+			edit = null;
+		});
+	};
 	const tied = $derived(team && fixture.status === 'live' && (fixture.matches ?? []).every((m) => m.status === 'finished') && fixture.home_score === fixture.away_score);
 </script>
 
@@ -108,14 +137,45 @@
 		</div>
 	{/if}
 
-	{#if open}
+	{#if showMatches}
 		<div class="space-y-2 border-t border-gray-100 bg-gray-50 p-2.5">
 			{#each fixture.matches ?? [] as m (m.id)}
 				<div class="rounded-lg bg-white p-2 ring-1 ring-gray-200">
-					{#if team}
-						<div class="eyebrow mb-1 text-[10px]! text-gray-500!">{t('fixture.rubber', { n: m.rubber_number ?? '', kind: kindLabel(m.kind) })}</div>
+					{#if team || canEdit}
+						<div class="mb-1 flex items-center gap-1">
+							<span class="eyebrow flex-1 text-[10px]! text-gray-500!">{team ? t('fixture.rubber', { n: m.rubber_number ?? '', kind: kindLabel(m.kind) }) : ''}</span>
+							{#if canEdit && edit?.id !== m.id}
+								<button class="rounded px-1 text-[10px] font-semibold text-gray-400 hover:bg-gray-100 hover:text-gray-700" title={t('fixture.editResult')} onclick={() => startEdit(m)}>✎ {t('fixture.edit')}</button>
+							{/if}
+						</div>
 					{/if}
-					{#if team && m.status === 'scheduled' && !hasLineup}
+					{#if edit?.id === m.id}
+						<form class="space-y-1" onsubmit={(e) => (e.preventDefault(), saveEdit(m))}>
+							{#each ['home', 'away'] as const as side (side)}
+								<div class="flex items-center gap-1">
+									{#if team}
+										<!-- Who played: changing a player here is a substitution in this game only -->
+										<div class="min-w-0 flex-1 space-y-1">
+											{#each edit.players[side] as _, i (i)}
+												<select class="w-full rounded-md border border-gray-200 bg-white px-1 py-0.5 text-xs" bind:value={edit.players[side][i]} aria-label={t('fixture.pickPlayer')}>
+													<option value="">{t('fixture.pickPlayer')}</option>
+													{#each fixture[side]?.team?.roster ?? [] as p (p.id)}<option value={String(p.id)}>{p.display_name}</option>{/each}
+												</select>
+											{/each}
+										</div>
+									{:else}
+										<span class="min-w-0 flex-1 truncate text-xs">{fixture[side]?.display_name ?? ''}</span>
+									{/if}
+									<input class="w-12 rounded-md border border-gray-200 bg-white px-1 py-0.5 text-center text-xs tabular-nums" type="number" min="0" step="1" required
+										bind:value={edit[side]} aria-label={t('fixture.scoreOf', { name: fixture[side]?.display_name ?? '' })} />
+								</div>
+							{/each}
+							<div class="flex justify-end gap-1 pt-0.5">
+								<button type="button" class="rounded px-2 py-0.5 text-xs font-semibold text-gray-500 hover:bg-gray-100" onclick={() => (edit = null)}>{t('common.cancel')}</button>
+								<button class="rounded bg-gray-950 px-2 py-0.5 text-xs font-semibold text-white hover:bg-gray-800">{t('fixture.saveResult')}</button>
+							</div>
+						</form>
+					{:else if team && m.status === 'scheduled' && !hasLineup}
 						<div class="mb-1 grid grid-cols-2 gap-1">
 							{#each ['home', 'away'] as const as side (side)}
 								<div class="space-y-1">
@@ -152,6 +212,10 @@
 				<button class="btn btn-gold btn-sm w-full" onclick={decider}>{t('fixture.decider')}</button>
 			{/if}
 		</div>
+	{/if}
+	{#if fixture.status === 'finished' && canEdit && fixture.matches?.length}
+		<button class="w-full border-t border-gray-100 px-3 py-1.5 text-left text-xs font-semibold text-gray-500 hover:bg-gray-50 hover:text-gold-600"
+			aria-expanded={expanded} onclick={() => ((expanded = !expanded), (edit = null))}>✎ {expanded ? t('fixture.hideGames') : t('fixture.editResults')}</button>
 	{/if}
 	{#if fixture.status === 'finished' && !fixture.home_bye && !fixture.away_bye && (fixture.matches?.length ?? 1)}
 		<button class="w-full border-t border-gray-100 px-3 py-1.5 text-left text-xs font-semibold text-gray-500 hover:bg-gray-50 hover:text-gold-600" onclick={sheet}>↓ {t('score.sheet')}</button>
