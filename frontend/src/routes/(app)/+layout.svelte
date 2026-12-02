@@ -85,7 +85,7 @@
 	<div class="min-h-screen bg-gray-100 text-gray-900">
 		{#if !scoring}
 		<nav class="sticky top-0 z-20 bg-black text-white">
-			<div class="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
+			<div class="mx-auto flex h-20 max-w-6xl items-center gap-6 px-4">
 				<a href="/dashboard" class="shrink-0"><Brand /></a>
 
 				<!-- Links: centred on desktop, a drop-down on phones -->

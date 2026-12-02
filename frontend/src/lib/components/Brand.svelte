@@ -4,4 +4,4 @@
 </script>
 
 <img src="/logo.png" alt="Pool TV" draggable="false"
-	class="inline-block shrink-0 select-none {size === 'lg' ? 'h-28 w-28' : 'h-12 w-12'}" />
+	class="inline-block shrink-0 select-none {size === 'lg' ? 'h-36 w-36' : 'h-16 w-16'}" />
