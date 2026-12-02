@@ -449,6 +449,8 @@ const en: Record<Key, string> = {
 	'score.newMatch': 'Start a new match →',
 	'score.nextGame': 'Next game',
 	'score.lastGame': 'Last game',
+	'score.backToLast': '↶ Back to previous game',
+	'score.confirmBackToLast': 'Go back to {home} vs {away}? The last rack won is undone and the match goes live again.',
 	'score.later': 'Later',
 	'score.winner': 'Winner',
 	'score.subsPending': 'End of round · make substitutions ↓',

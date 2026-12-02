@@ -448,6 +448,8 @@ const ptPT = {
 	'score.newMatch': 'Começar uma nova partida →',
 	'score.nextGame': 'Próximo jogo',
 	'score.lastGame': 'Último jogo',
+	'score.backToLast': '↶ Voltar ao jogo anterior',
+	'score.confirmBackToLast': 'Voltar ao jogo {home} vs {away}? O último jogo ganho é desfeito e a partida volta a estar em direto.',
 	'score.later': 'Depois',
 	'score.winner': 'Vencedor',
 	'score.subsPending': 'Fim da ronda · fazer substituições ↓',

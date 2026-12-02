@@ -155,6 +155,10 @@
 
 	const score = (side: Side, pts = 1) => act(`/matches/${m!.id}/score`, { side, points: pts });
 	const undo = () => act(`/matches/${m!.id}/undo`);
+	// The game just played, still on the table: undoing its last rack reopens it
+	const last = $derived(m?.status === 'finished' ? m : null);
+	const backToLast = (match: Match) =>
+		confirm(t('score.confirmBackToLast', { home: match.home.name, away: match.away.name })) && act(`/matches/${match.id}/undo`);
 	const concede = (winner: Side) => confirm(t('score.confirmConcede', { name: m![winner].name })) && act(`/matches/${m!.id}/finish`, { winner_side: winner });
 	const start = (next: Match) => (enterFullscreen(), act(`/matches/${next.id}/start`, { pool_table_id: tableId, breaking_side: breaker }));
 	const SIDES = ['home', 'away'] as const;
@@ -354,6 +358,21 @@
 		{/if}
 	{:else}
 		{@const next = nextMatch}
+		{#if last}
+			<!-- Ended by mistake? Go back to it -->
+			<div class="card-dark mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+				<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.lastGame')}</span>
+				<span class="flex min-w-0 flex-1 items-center gap-2">
+					{#each SIDES as side, j (side)}
+						{#if j === 1}<span class="font-display font-extrabold tabular-nums">{last.home.score} – {last.away.score}</span>{/if}
+						<span class="truncate font-semibold {last.winner_side === side ? 'text-gold-300' : 'text-white/80'}">
+							{#if last.winner_side === side}{@render trophy('mr-1 inline h-4 w-4 align-[-2px]')}{/if}{last[side].name}
+						</span>
+					{/each}
+				</span>
+				<button class="btn btn-ghost-dark py-2" {disabled} onclick={() => backToLast(last!)}>{t('score.backToLast')}</button>
+			</div>
+		{/if}
 		{#if next}
 			{@const tm = next.team_match}
 			<!-- Next game: the main thing between games -->
