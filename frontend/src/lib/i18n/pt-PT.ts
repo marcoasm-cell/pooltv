@@ -459,7 +459,7 @@ const ptPT = {
 	'score.confirmBackToLast': 'Voltar ao jogo {home} vs {away}? O último jogo ganho é desfeito e a partida volta a estar em direto.',
 	'score.later': 'Depois',
 	'score.winner': 'Vencedor',
-	'score.subsPending': 'Fim da ronda · fazer substituições ↓',
+	'score.subsPending': 'Fim da ronda · fazer substituições',
 	'score.subsTitle': 'Substituições',
 	'score.subsPlayed': '{n} de {total} jogos realizados',
 	'score.subsHint': 'Fim da ronda. Façam agora as substituições: o jogador que entra joga os próximos jogos dessa posição.',

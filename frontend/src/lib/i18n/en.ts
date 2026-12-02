@@ -460,7 +460,7 @@ const en: Record<Key, string> = {
 	'score.confirmBackToLast': 'Go back to {home} vs {away}? The last rack won is undone and the match goes live again.',
 	'score.later': 'Later',
 	'score.winner': 'Winner',
-	'score.subsPending': 'End of round · make substitutions ↓',
+	'score.subsPending': 'End of round · make substitutions',
 	'score.subsTitle': 'Substitutions',
 	'score.subsPlayed': '{n} of {total} games played',
 	'score.subsHint': 'End of the round. Make your substitutions now: the player coming in plays the next games of that position.',

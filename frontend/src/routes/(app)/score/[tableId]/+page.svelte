@@ -138,7 +138,10 @@
 		if (!played || played % size || !matches.some((x) => x.status === 'scheduled')) return null;
 		return `${f.id}:${played}`;
 	});
+	// Shown as a popup when the round ends; once closed, a button reopens it
 	const showSubs = $derived(!!subsKey && !subsDone.includes(subsKey));
+	const closeSubs = () => subsKey && (subsDone = [...subsDone, subsKey]);
+	const openSubs = () => (subsDone = subsDone.filter((k) => k !== subsKey));
 	async function substitute(side: Side, slot: number, playerId: string) {
 		if (!playerId || !fixture) return;
 		busy = true;
@@ -376,7 +379,7 @@
 		{#if next}
 			{@const tm = next.team_match}
 			<!-- Next game: the main thing between games -->
-			<section class="card-dark hero flex flex-1 flex-col p-5 sm:p-8 {showSubs ? 'mb-6' : ''}">
+			<section class="card-dark hero flex flex-1 flex-col p-5 sm:p-8">
 				<div class="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 					<div>
 						<p class="font-condensed text-sm font-bold tracking-[0.18em] text-gold-300 uppercase">{t('score.nextGame')}</p>
@@ -421,8 +424,8 @@
 					<button class="btn btn-primary w-full max-w-sm justify-center py-4 text-lg" {disabled} onclick={() => start(next)}>
 						<span class="btn-icon">▶</span>{t('score.start')}
 					</button>
-					{#if showSubs}
-						<a href="#subs" class="text-sm font-semibold text-gold-300 hover:underline">{t('score.subsPending')}</a>
+					{#if subsKey && !showSubs}
+						<button class="text-sm font-semibold text-gold-300 hover:underline" onclick={openSubs}>{t('score.subsPending')}</button>
 					{/if}
 				</div>
 			</section>
@@ -432,58 +435,62 @@
 				<a class="btn btn-gold" href="/matches/new">{t('score.newMatch')}</a>
 			</div>
 		{/if}
-
-		{#if showSubs && fixture}
-			{@const played = (fixture.matches ?? []).filter((x) => x.status === 'finished').length}
-			<div id="subs" class="card-dark mb-6 scroll-mt-4 p-5 sm:p-6">
-				<div class="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-					<h2 class="font-condensed! text-[15px] font-bold! tracking-[0.16em]! text-gold-300 uppercase">{t('score.subsTitle')}</h2>
-					<span class="text-sm text-white/60">{t('score.subsPlayed', { n: played, total: fixture.matches?.length ?? 0 })}</span>
-				</div>
-				<p class="mb-5 text-sm text-white/70">{t('score.subsHint')}</p>
-				<div class="grid gap-4 sm:grid-cols-2">
-					{#each SIDES as side (side)}
-						{@const lineup = fixture[side]?.lineup}
-						<div class="rounded-xl bg-white/[0.03] p-4 ring-1 ring-white/10">
-							<div class="mb-3 flex items-center gap-2">
-								<span class="h-2.5 w-2.5 rounded-full" style:background={nextMatch ? colorOf(nextMatch, side) : SIDE_COLOR[side]}></span>
-								<span class="truncate font-bold">{fixture[side]?.display_name}</span>
-							</div>
-							<div class="space-y-2">
-								{#each lineup?.slots ?? [] as slot, i (i)}
-									{@const options = (lineup?.bench ?? []).filter((p) => p.reserve || p.starter_slot === i)}
-									<div class="flex items-center gap-3">
-										<span class="w-6 font-condensed font-bold text-white/50 tabular-nums">{i + 1}º</span>
-										<span class="min-w-0 flex-1 truncate">
-											{slot.current.display_name}
-											{#if slot.current.id !== slot.starter.id}<span class="text-xs text-white/50">⇄ {slot.starter.display_name}</span>{/if}
-										</span>
-										{#if options.length}
-											<select class="rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-sm text-white" value="" {disabled}
-												onchange={(e) => substitute(side, i, e.currentTarget.value)} aria-label={t('fixture.substitute')}>
-												<option value="" class="text-black">{t('score.subsSwap')}</option>
-												{#each options as p (p.id)}<option value={p.id} class="text-black">{p.display_name}</option>{/each}
-											</select>
-										{/if}
-									</div>
-								{/each}
-							</div>
-							<div class="mt-3 border-t border-white/10 pt-2 text-xs text-white/50">
-								{lineup?.bench.length
-									? t('fixture.bench', { list: lineup.bench.map((p) => p.display_name + (p.reserve ? '' : t('fixture.onlyPosition', { n: (p.starter_slot ?? 0) + 1 }))).join(', ') })
-									: t('score.subsNoBench')}
-							</div>
-						</div>
-					{/each}
-				</div>
-				<div class="mt-5 flex justify-center">
-					<button class="btn btn-ghost-dark" onclick={() => (subsDone = [...subsDone, subsKey!])}>{t('score.subsDone')}</button>
-				</div>
-			</div>
-		{/if}
 	{/if}
 </div>
 </div>
+
+{#if showSubs && fixture}
+	{@const played = (fixture.matches ?? []).filter((x) => x.status === 'finished').length}
+	<!-- End of a round: substitutions popup, closed only on purpose (not by a stray tap outside) -->
+	<div class="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t('score.subsTitle')}>
+		<div class="card-dark w-full max-w-3xl bg-neutral-950! p-5 text-white sm:p-6">
+			<div class="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+				<h2 class="font-condensed! text-[15px] font-bold! tracking-[0.16em]! text-gold-300 uppercase">{t('score.subsTitle')}</h2>
+				<span class="text-sm text-white/60">{t('score.subsPlayed', { n: played, total: fixture.matches?.length ?? 0 })}</span>
+			</div>
+			<p class="mb-5 text-sm text-white/70">{t('score.subsHint')}</p>
+			{#if error}<p class="mb-4 rounded-xl border border-red-500/30 bg-red-500/15 px-4 py-2.5 text-sm font-medium text-red-200">{error}</p>{/if}
+			<div class="grid gap-4 sm:grid-cols-2">
+				{#each SIDES as side (side)}
+					{@const lineup = fixture[side]?.lineup}
+					<div class="rounded-xl bg-white/[0.03] p-4 ring-1 ring-white/10">
+						<div class="mb-3 flex items-center gap-2">
+							<span class="h-2.5 w-2.5 rounded-full" style:background={nextMatch ? colorOf(nextMatch, side) : SIDE_COLOR[side]}></span>
+							<span class="truncate font-bold">{fixture[side]?.display_name}</span>
+						</div>
+						<div class="space-y-2">
+							{#each lineup?.slots ?? [] as slot, i (i)}
+								{@const options = (lineup?.bench ?? []).filter((p) => p.reserve || p.starter_slot === i)}
+								<div class="flex items-center gap-3">
+									<span class="w-6 font-condensed font-bold text-white/50 tabular-nums">{i + 1}º</span>
+									<span class="min-w-0 flex-1 truncate">
+										{slot.current.display_name}
+										{#if slot.current.id !== slot.starter.id}<span class="text-xs text-white/50">⇄ {slot.starter.display_name}</span>{/if}
+									</span>
+									{#if options.length}
+										<select class="rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-sm text-white" value="" {disabled}
+											onchange={(e) => substitute(side, i, e.currentTarget.value)} aria-label={t('fixture.substitute')}>
+											<option value="" class="text-black">{t('score.subsSwap')}</option>
+											{#each options as p (p.id)}<option value={p.id} class="text-black">{p.display_name}</option>{/each}
+										</select>
+									{/if}
+								</div>
+							{/each}
+						</div>
+						<div class="mt-3 border-t border-white/10 pt-2 text-xs text-white/50">
+							{lineup?.bench.length
+								? t('fixture.bench', { list: lineup.bench.map((p) => p.display_name + (p.reserve ? '' : t('fixture.onlyPosition', { n: (p.starter_slot ?? 0) + 1 }))).join(', ') })
+								: t('score.subsNoBench')}
+						</div>
+					</div>
+				{/each}
+			</div>
+			<div class="mt-5 flex justify-center">
+				<button class="btn btn-primary" onclick={closeSubs}>{t('score.subsDone')}</button>
+			</div>
+		</div>
+	</div>
+{/if}
 
 {#if showQr && qrUrl && qrMatch}
 	<!-- Tap anywhere to close -->
