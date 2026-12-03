@@ -80,7 +80,7 @@
 	{:else if table && view === 'waiting'}
 		<div class="waiting">
 			<strong>{table.name}</strong>
-			{#if table.next_match}
+			{#if table.next_match && !table.next_match.players_hidden}
 				<span>{t('common.upNextMatch', { home: table.next_match.home.name, away: table.next_match.away.name })}</span>
 			{:else}
 				<span>{t('overlay.waiting')}</span>

@@ -27,8 +27,9 @@ class TeamMatchBuilder
   end
 
   def initialize(account, game_type:, race_to:, home_team:, away_team:, home_order:, away_order:,
-                 home_reserves: [], away_reserves: [], pool_tables: [], name: nil)
+                 home_reserves: [], away_reserves: [], pool_tables: [], name: nil, show_player_names: false)
     @account = account
+    @show_player_names = show_player_names
     @name = name.to_s.strip.presence
     @game_type = game_type
     @race_to = race_to.to_i
@@ -53,7 +54,8 @@ class TeamMatchBuilder
       tournament = @account.tournaments.create!(
         name: @name || "#{@teams['home'].display_name} vs #{@teams['away'].display_name}",
         kind: "team", format: "friendly", game_type: @game_type, target: 1,
-        team_match_format: Array.new(size * size, "singles"), team_win_condition: "rubbers", team_target: @race_to
+        team_match_format: Array.new(size * size, "singles"), team_win_condition: "rubbers", team_target: @race_to,
+        show_player_names: @show_player_names
       )
       %w[home away].each_with_index do |side, i|
         tournament.entries.create!(team: @teams[side], seed: i + 1, lineup: {

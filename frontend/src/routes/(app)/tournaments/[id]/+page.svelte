@@ -122,6 +122,8 @@
 		const next = ids.includes(tableId) ? ids.filter((x) => x !== tableId) : [...ids, tableId];
 		run(() => api(`/tournaments/${id}`, { method: 'PATCH', body: { pool_table_ids: next } }));
 	};
+	const toggleShowPlayerNames = () =>
+		run(() => api(`/tournaments/${id}`, { method: 'PATCH', body: { show_player_names: !tour!.show_player_names } }));
 	const archive = () => run(() => api(`/tournaments/${id}/archive`, { method: 'POST' }));
 	const unarchive = () => run(() => api(`/tournaments/${id}/unarchive`, { method: 'POST' }));
 	const remove = async () => {
@@ -369,6 +371,13 @@
 				<span class="text-xs text-gray-500 sm:ml-auto">{tour.pool_table_ids?.length ? t('tournament.tablesHintOn') : t('tournament.tablesHintOff')}</span>
 			{/if}
 		</section>
+	{/if}
+	{#if tour.kind === 'team' && session.canManage}
+		<label class="mb-6 flex items-center gap-3 rounded-2xl bg-white px-5 py-3 ring-1 ring-gray-200">
+			<input type="checkbox" checked={tour.show_player_names} onchange={toggleShowPlayerNames} />
+			<span class="text-sm font-medium text-gray-800">{t('common.showPlayerNames')}</span>
+			<span class="text-xs text-gray-500 sm:ml-auto">{t('common.showPlayerNamesHint')}</span>
+		</label>
 	{/if}
 	{#if tour.ended_early}<p class="mb-4 text-sm text-gray-500">{t('tournament.endedEarly')}</p>{/if}
 

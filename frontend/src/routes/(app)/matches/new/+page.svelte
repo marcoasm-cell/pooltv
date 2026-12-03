@@ -24,7 +24,7 @@
 	let tables = $state<PoolTable[]>([]);
 	let error = $state('');
 	let saving = $state(false);
-	let form = $state({ game_type_id: 0, target: 5, kind: 'singles' as Kind, pool_table_id: 0, name: '' });
+	let form = $state({ game_type_id: 0, target: 5, kind: 'singles' as Kind, pool_table_id: 0, name: '', show_player_names: false });
 
 	// Players mode: chosen player ids per slot
 	let lineup = $state<Record<Side, number[]>>({ home: [0, 0], away: [0, 0] });
@@ -204,7 +204,7 @@
 			const base = { game_type_id: form.game_type_id, kind: form.kind, name: form.name.trim() || undefined };
 			if (form.kind === 'team') {
 				await api('/matches', {
-					body: { ...base, race_to: raceTo, pool_table_ids: teamTables, home_team_id: teamId.home, away_team_id: teamId.away, home_order: starters('home'), away_order: starters('away'),
+					body: { ...base, race_to: raceTo, pool_table_ids: teamTables, show_player_names: form.show_player_names, home_team_id: teamId.home, away_team_id: teamId.away, home_order: starters('home'), away_order: starters('away'),
 						home_reserves: reservesOf('home'), away_reserves: reservesOf('away') }
 				});
 				// Several tables: follow them all from the live view
@@ -306,6 +306,15 @@
 				<span class="lbl">{t('newMatch.name')} <span class="font-normal text-gray-500">{t('newMatch.nameHint')}</span></span>
 				<input class="field" maxlength="80" placeholder={t('newMatch.namePh')} bind:value={form.name} />
 			</label>
+			{#if form.kind === 'team'}
+				<label class="flex items-start gap-3 p-6">
+					<input type="checkbox" class="mt-1" bind:checked={form.show_player_names} />
+					<span>
+						<span class="lbl">{t('common.showPlayerNames')}</span>
+						<span class="block text-xs text-gray-500">{t('common.showPlayerNamesHint')}</span>
+					</span>
+				</label>
+			{/if}
 			<div class="grid gap-6 p-6 sm:grid-cols-[1fr_auto]">
 				<div>
 					<span class="lbl">{t('common.game')}</span>

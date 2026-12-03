@@ -20,7 +20,7 @@ class Api::TournamentsController < ApplicationController
   end
 
   def update
-    raise Errors::InvalidState, I18n.t("app_errors.only_name_after_start") if !@tournament.draft? && (tournament_params.keys - %w[name starts_on pool_table_ids]).any?
+    raise Errors::InvalidState, I18n.t("app_errors.only_name_after_start") if !@tournament.draft? && (tournament_params.keys - %w[name starts_on pool_table_ids show_player_names]).any?
 
     @tournament.update!(tournament_params)
     @tournament.auto_assign_unplaced! if @tournament.status == "running" && tournament_params.key?(:pool_table_ids)
@@ -88,7 +88,7 @@ class Api::TournamentsController < ApplicationController
   end
 
   def tournament_params
-    permitted = params.permit(:name, :kind, :format, :target, :grand_final_reset, :starts_on,
+    permitted = params.permit(:name, :kind, :format, :target, :grand_final_reset, :starts_on, :show_player_names,
                               :team_win_condition, :team_target, :game_type_id, team_match_format: [], pool_table_ids: [])
     # An empty list arrives as a missing key; send pool_table_ids: [] to clear
     permitted[:pool_table_ids] = [] if params.key?(:pool_table_ids) && params[:pool_table_ids].blank?

@@ -18,7 +18,7 @@
 	import QrBadge from '#lib/overlay/QrBadge.svelte';
 	import { publicUrl } from '#lib/public/links.ts';
 	import Scoreboard from '#lib/overlay/Scoreboard.svelte';
-	import { raceLabel, tableView, teamTargetLabel, useClock, winnerName } from '#lib/overlay/state.svelte.ts';
+	import { playersHidden, raceLabel, tableView, teamTargetLabel, useClock, winnerName } from '#lib/overlay/state.svelte.ts';
 	import type { Branding, OverlayConfig, PoolTable } from '#lib/types.ts';
 
 	const token = $derived(page.params.token!);
@@ -146,7 +146,7 @@
 								showTeams={!(m.fixture_id && sharedTeamMatches.has(m.fixture_id))} />
 						{:else}
 							<div class="pane-wait">
-								{table.next_match ? t('common.upNextMatch', { home: table.next_match.home.name, away: table.next_match.away.name }) : t('common.free')}
+								{table.next_match && !table.next_match.players_hidden ? t('common.upNextMatch', { home: table.next_match.home.name, away: table.next_match.away.name }) : t('common.free')}
 							</div>
 						{/if}
 					</div>
@@ -164,7 +164,9 @@
 						{@const m = table.current_match}
 						<span class="tick">
 							<b>{table.name}</b>
-							{#if m && view !== 'waiting'}
+							{#if m && view !== 'waiting' && m.team_match && playersHidden(m)}
+								{m.team_match.home.name} <em>{m.team_match.home.score}–{m.team_match.away.score}</em> {m.team_match.away.name}
+							{:else if m && view !== 'waiting'}
 								{m.home.name} <em>{m.home.score}–{m.away.score}</em> {m.away.name}
 								{#if view === 'winner'}<i>{t('common.final')}</i>{/if}
 							{:else}
@@ -184,7 +186,14 @@
 						{@const m = table.current_match}
 						<div class="row" class:done={view === 'winner'}>
 							<div class="table">{table.name}</div>
-							{#if m && view !== 'waiting'}
+							{#if m && view !== 'waiting' && m.team_match && playersHidden(m)}
+								<!-- Only the teams: who plays and the game score stay off air -->
+								<div class="p home">{m.team_match.home.name}</div>
+								<div class="s"></div>
+								<div class="s"></div>
+								<div class="p">{m.team_match.away.name}</div>
+								<div class="info">{view === 'winner' ? t('common.final') : raceLabel(m)}</div>
+							{:else if m && view !== 'waiting'}
 								<div class="p home" class:win={m.winner_side === 'home'}>
 									{#if m.status === 'live' && m.breaking_side === 'home'}<span class="dot"></span>{/if}{m.home.name}
 								</div>
@@ -196,7 +205,7 @@
 								<div class="info">{view === 'winner' ? t('overlay.wonBy', { name: winnerName(m) }) : raceLabel(m)}</div>
 							{:else}
 								<div class="free">
-									{table.next_match ? t('common.upNextMatch', { home: table.next_match.home.name, away: table.next_match.away.name }) : t('common.free')}
+									{table.next_match && !table.next_match.players_hidden ? t('common.upNextMatch', { home: table.next_match.home.name, away: table.next_match.away.name }) : t('common.free')}
 								</div>
 							{/if}
 						</div>

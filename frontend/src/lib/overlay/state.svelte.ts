@@ -56,6 +56,11 @@ export function teamTargetLabel(tm: NonNullable<Match['team_match']>) {
 	return tm.target ? t('common.raceToLower', { n: tm.target }) : t('overlay.rubbers');
 }
 
+/** Team match set not to show who plays: overlays show only the teams and the team score */
+export function playersHidden(m: Match) {
+	return !!m.team_match && !m.team_match.show_player_names;
+}
+
 export function winnerName(m: Match) {
 	return m.winner_side ? m[m.winner_side].name : '';
 }

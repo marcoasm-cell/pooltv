@@ -13,7 +13,14 @@ module TableSerializer
       current_match: table.current_match && MatchSerializer.call(table.current_match),
       next_match: up_next && MatchSerializer.call(up_next, fixture: false)
     }
+    data[:next_match][:players_hidden] = players_hidden?(up_next) if up_next
     data[:overlay_token] = table.overlay_token if admin
     data
+  end
+
+  # A rubber of a team match set not to show who plays (see Tournament#show_player_names)
+  def players_hidden?(match)
+    t = match.fixture&.tournament
+    !!t&.team? && !t.show_player_names
   end
 end

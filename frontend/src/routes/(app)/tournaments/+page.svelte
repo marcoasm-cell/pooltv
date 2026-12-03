@@ -26,6 +26,7 @@
 		team_match_format: ['singles', 'singles', 'doubles', 'singles', 'singles'] as ('singles' | 'doubles')[],
 		team_win_condition: 'rubbers' as Tournament['team_win_condition'],
 		team_target: 3 as number | null,
+		show_player_names: false,
 		// Tables the games are dealt to, in the order picked
 		pool_table_ids: [] as number[]
 	});
@@ -224,6 +225,10 @@
 							</label>
 						{/if}
 					</div>
+					<label class="mt-4 inline-flex items-center gap-2 text-sm text-gray-700" title={t('common.showPlayerNamesHint')}>
+						<input type="checkbox" bind:checked={form.show_player_names} />
+						{t('common.showPlayerNames')}
+					</label>
 				</section>
 			{/if}
 

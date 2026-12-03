@@ -111,7 +111,8 @@ class Api::MatchesController < ApplicationController
       away_team: current_account.teams.find(params.require(:away_team_id)),
       home_order: params[:home_order], away_order: params[:away_order],
       home_reserves: params[:home_reserves], away_reserves: params[:away_reserves],
-      pool_tables: team_match_tables, name: params[:name]
+      pool_tables: team_match_tables, name: params[:name],
+      show_player_names: ActiveModel::Type::Boolean.new.cast(params[:show_player_names]) || false
     ).build!
     render json: TournamentSerializer.call(tournament.reload, details: true), status: :created
   end

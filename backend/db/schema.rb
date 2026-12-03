@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_02_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -257,6 +257,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_000000) do
     t.jsonb "pool_table_ids", default: [], null: false
     t.string "public_token", null: false
     t.datetime "archived_at"
+    t.boolean "show_player_names", default: false, null: false
     t.index ["account_id"], name: "index_tournaments_on_account_id"
     t.index ["game_type_id"], name: "index_tournaments_on_game_type_id"
     t.index ["public_token"], name: "index_tournaments_on_public_token", unique: true

@@ -105,6 +105,8 @@ export interface Match {
 		win_condition: 'rubbers' | 'racks';
 		target: number | null;
 		rubbers: number;
+		/** Off: overlays show only the teams and the team score, not who plays nor the game score */
+		show_player_names: boolean;
 		home: TeamSide;
 		away: TeamSide;
 	} | null;
@@ -147,7 +149,8 @@ export interface PoolTable {
 	overlay: OverlayConfig;
 	overlay_token?: string;
 	current_match: Match | null;
-	next_match: Match | null;
+	/** players_hidden: a team match rubber whose player names stay off the overlays */
+	next_match: (Match & { players_hidden?: boolean }) | null;
 	queue?: Match[];
 }
 
@@ -208,6 +211,8 @@ export interface Tournament {
 	team_match_format: ('singles' | 'doubles')[];
 	team_win_condition: 'rubbers' | 'racks';
 	team_target: number | null;
+	/** Team tournaments: whether the overlays show the player names and game scores */
+	show_player_names: boolean;
 	ended_early: boolean;
 	/** Tables the matches are dealt to automatically, in the order picked */
 	pool_table_ids: number[];

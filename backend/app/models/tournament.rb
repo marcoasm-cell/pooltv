@@ -16,6 +16,8 @@ class Tournament < ApplicationRecord
   before_validation :default_target
   # Start, reset, end: the public page loads the tournament again
   after_commit :broadcast_public, on: :update
+  # The overlays of the tables playing it show or hide the player names
+  after_commit :broadcast_tables, on: :update, if: :saved_change_to_show_player_names?
   # A draw only fits the format it was made for
   after_update :clear_draw!, if: :saved_change_to_format?
 
@@ -237,5 +239,9 @@ class Tournament < ApplicationRecord
 
   def broadcast_public
     ActionCable.server.broadcast(public_stream, { type: "tournament", id: })
+  end
+
+  def broadcast_tables
+    PoolTable.where(current_match_id: Match.where(fixture_id: fixtures.select(:id)).select(:id)).find_each { |t| Broadcaster.table(t) }
   end
 end
