@@ -52,7 +52,7 @@
 	let brandsWidth = $state(0);
 	let tailWidth = $state(0);
 	const size = $derived(
-		innerWidth <= 1200 ? { card: 190, gap: 8, space: 10, meta: 140 } : { card: 240, gap: 12, space: 18, meta: 320 }
+		innerWidth <= 1200 ? { card: 220, gap: 8, space: 10, meta: 140 } : { card: 280, gap: 12, space: 18, meta: 320 }
 	);
 	const room = $derived(
 		headerWidth - brandsWidth - tailWidth - (meta ? size.meta : 0) - size.space * (tailWidth ? 4 : 2)
@@ -144,7 +144,7 @@
 <style>
 	.frame {
 		--frame: rgb(13 15 14);
-		--header: 104px;
+		--header: 120px;
 		--footer: 68px;
 		--edge: 16px;
 		--radius: 18px;
@@ -197,7 +197,7 @@
 		flex: 1 1 0;
 		min-width: 0;
 		text-align: center;
-		font-size: 20px;
+		font-size: 22px;
 		font-weight: 500;
 		color: rgb(255 255 255 / 0.6);
 		white-space: nowrap;
@@ -214,19 +214,19 @@
 	}
 	.divider {
 		width: 1px;
-		height: 36px;
+		height: 42px;
 		background: rgb(255 255 255 / 0.16);
 		flex: none;
 	}
 	/* The Pool TV badge, sized to the taller header */
 	.brands > :global(img:first-child) {
-		width: 60px;
-		height: 60px;
+		width: 68px;
+		height: 68px;
 	}
 	/* Logos sit on the dark frame as they are: transparent PNGs look best */
 	.club {
-		height: 58px;
-		max-width: 260px;
+		height: 66px;
+		max-width: 280px;
 		object-fit: contain;
 	}
 	/* The sponsors: a row of cards, as many as the script finds room for */
@@ -242,8 +242,8 @@
 	.cell {
 		flex: none;
 		display: grid;
-		width: 240px;
-		height: 68px;
+		width: 280px;
+		height: 80px;
 	}
 	.sponsor {
 		grid-area: 1 / 1;
@@ -266,8 +266,8 @@
 		flex: none;
 		display: grid;
 		place-items: center;
-		width: 84px;
-		height: 56px;
+		width: 100px;
+		height: 68px;
 		padding: 6px 10px;
 		box-sizing: border-box;
 		border-radius: 10px;
@@ -290,7 +290,7 @@
 		min-width: 0;
 	}
 	.who .name {
-		font-size: 18px;
+		font-size: 20px;
 		font-weight: 700;
 		line-height: 1.15;
 		color: #fff;
@@ -299,7 +299,7 @@
 		text-overflow: ellipsis;
 	}
 	.who .email {
-		font-size: 13px;
+		font-size: 14px;
 		font-weight: 500;
 		letter-spacing: 0.01em;
 		color: rgb(255 255 255 / 0.55);
@@ -359,7 +359,7 @@
 	/* Narrow browser sources, e.g. two overlays side by side at 960x1080 */
 	@media (max-width: 1200px) {
 		.frame {
-			--header: 80px;
+			--header: 92px;
 			--footer: 56px;
 			--edge: 10px;
 			--radius: 14px;
@@ -374,19 +374,19 @@
 			gap: 10px;
 		}
 		.brands > :global(img:first-child) {
-			width: 46px;
-			height: 46px;
+			width: 52px;
+			height: 52px;
 		}
 		.club {
-			height: 42px;
-			max-width: 150px;
+			height: 48px;
+			max-width: 160px;
 		}
 		.sponsors {
 			gap: 8px;
 		}
 		.cell {
-			width: 190px;
-			height: 54px;
+			width: 220px;
+			height: 64px;
 		}
 		.sponsor {
 			gap: 10px;
@@ -394,19 +394,19 @@
 			border-radius: 12px;
 		}
 		.sponsor .logo {
-			width: 64px;
-			height: 44px;
+			width: 76px;
+			height: 54px;
 			padding: 5px 7px;
 			border-radius: 8px;
 		}
 		.who .name {
-			font-size: 16px;
+			font-size: 17px;
 		}
 		.who .email {
 			font-size: 12px;
 		}
 		.divider {
-			height: 28px;
+			height: 32px;
 		}
 		.label {
 			font-size: 20px;
