@@ -18,7 +18,7 @@ const en: Record<Key, string> = {
 	'common.live': 'Live',
 	'common.final': 'Final',
 	'common.showPlayerNames': 'Show player names',
-	'common.showPlayerNamesHint': 'Off: the overlays only show the teams and the team score',
+	'common.showPlayerNamesHint': 'Off: the overlays show the team names instead of the players',
 	'common.free': 'Free',
 	'common.vs': 'vs',
 	'common.upNext': 'Up next',

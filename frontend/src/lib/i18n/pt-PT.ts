@@ -17,7 +17,7 @@ const ptPT = {
 	'common.live': 'Ao vivo',
 	'common.final': 'Final',
 	'common.showPlayerNames': 'Mostrar nomes dos jogadores',
-	'common.showPlayerNamesHint': 'Desligado: os overlays mostram só as equipas e o resultado das equipas',
+	'common.showPlayerNamesHint': 'Desligado: os overlays mostram o nome das equipas em vez dos jogadores',
 	'common.free': 'Livre',
 	'common.vs': 'vs',
 	'common.upNext': 'A seguir',

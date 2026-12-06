@@ -56,11 +56,22 @@ export function teamTargetLabel(tm: NonNullable<Match['team_match']>) {
 	return tm.target ? t('common.raceToLower', { n: tm.target }) : t('overlay.rubbers');
 }
 
-/** Team match set not to show who plays: overlays show only the teams and the team score */
+/** Team match set not to show who plays: overlays show the team names instead of the players */
 export function playersHidden(m: Match) {
 	return !!m.team_match && !m.team_match.show_player_names;
 }
 
+/** The name the overlays show for a side: the players, or their team when the names are hidden */
+export function sideName(m: Match, side: 'home' | 'away') {
+	return (playersHidden(m) && m.team_match![side].name) || m[side].name;
+}
+
+/** "Up next: …" of a table, with the team names when the players are hidden */
+export function upNextLabel(next: NonNullable<PoolTable['next_match']>) {
+	const teams = next.players_hidden ? next.team_names : undefined;
+	return t('common.upNextMatch', { home: teams?.home ?? next.home.name, away: teams?.away ?? next.away.name });
+}
+
 export function winnerName(m: Match) {
-	return m.winner_side ? m[m.winner_side].name : '';
+	return m.winner_side ? sideName(m, m.winner_side) : '';
 }

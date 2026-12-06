@@ -13,7 +13,13 @@ module TableSerializer
       current_match: table.current_match && MatchSerializer.call(table.current_match),
       next_match: up_next && MatchSerializer.call(up_next, fixture: false)
     }
-    data[:next_match][:players_hidden] = players_hidden?(up_next) if up_next
+    if up_next && players_hidden?(up_next)
+      # The overlays announce the teams instead of the players
+      f = up_next.fixture
+      data[:next_match].merge!(players_hidden: true, team_names: { home: f.home_entry&.team&.name, away: f.away_entry&.team&.name })
+    elsif up_next
+      data[:next_match][:players_hidden] = false
+    end
     data[:overlay_token] = table.overlay_token if admin
     data
   end

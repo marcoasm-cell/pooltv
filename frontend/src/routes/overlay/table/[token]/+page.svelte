@@ -15,7 +15,7 @@
 	import QrBadge from '#lib/overlay/QrBadge.svelte';
 	import { publicUrl } from '#lib/public/links.ts';
 	import Scoreboard from '#lib/overlay/Scoreboard.svelte';
-	import { matchCaption, tableView, useClock } from '#lib/overlay/state.svelte.ts';
+	import { matchCaption, tableView, upNextLabel, useClock } from '#lib/overlay/state.svelte.ts';
 	import { applyThemeColor } from '#lib/overlay/theme.ts';
 	import type { Branding, PoolTable } from '#lib/types.ts';
 
@@ -83,8 +83,8 @@
 	{:else if table && view === 'waiting'}
 		<div class="waiting">
 			<strong>{table.name}</strong>
-			{#if table.next_match && !table.next_match.players_hidden}
-				<span>{t('common.upNextMatch', { home: table.next_match.home.name, away: table.next_match.away.name })}</span>
+			{#if table.next_match}
+				<span>{upNextLabel(table.next_match)}</span>
 			{:else}
 				<span>{t('overlay.waiting')}</span>
 			{/if}

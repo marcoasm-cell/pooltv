@@ -158,8 +158,8 @@ export interface PoolTable {
 	overlay: OverlayConfig;
 	overlay_token?: string;
 	current_match: Match | null;
-	/** players_hidden: a team match rubber whose player names stay off the overlays */
-	next_match: (Match & { players_hidden?: boolean }) | null;
+	/** players_hidden: a team match rubber whose player names stay off the overlays; team_names then come along */
+	next_match: (Match & { players_hidden?: boolean; team_names?: { home: string | null; away: string | null } }) | null;
 	queue?: Match[];
 }
 

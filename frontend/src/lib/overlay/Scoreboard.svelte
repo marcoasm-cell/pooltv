@@ -3,7 +3,7 @@
 	import { fly, fade } from 'svelte/transition';
 	import { t } from '../i18n/index.svelte.ts';
 	import type { Match } from '../types.ts';
-	import { matchCaption, playersHidden, raceLabel, teamTargetLabel, winnerName } from './state.svelte.ts';
+	import { matchCaption, raceLabel, sideName, teamTargetLabel, winnerName } from './state.svelte.ts';
 
 	let {
 		match,
@@ -22,19 +22,17 @@
 
 	const tm = $derived(match.team_match);
 	const meta = $derived(matchCaption(match, tableName));
-	// Only the team bar: no player names nor game score
-	const hidden = $derived(playersHidden(match));
 	// Snooker: the points of the frame in play, while it is played
 	const framePoints = $derived(match.game_type.scoring_mode === 'frames' && match.status === 'live');
 </script>
 
 <div class="board" in:fly={{ y: 60, duration: 450 }} out:fade={{ duration: 300 }}>
-	{#if view === 'winner' && !hidden}
+	{#if view === 'winner'}
 		<div class="banner" in:fly={{ y: 20, duration: 400 }}>{t('overlay.winner', { name: winnerName(match) })}</div>
 	{/if}
 
 	{#if tm && showTeams}
-		<div class="teams" class:alone={hidden}>
+		<div class="teams">
 			<span class="team" style:--team="#1e5aa8">{tm.home.name}</span>
 			<span class="team-score">{tm.home.score}</span>
 			<span class="team-sep">{teamTargetLabel(tm)}</span>
@@ -43,26 +41,24 @@
 		</div>
 	{/if}
 
-	{#if !hidden}
-		<div class="main">
-			<div class="name home" class:winner={match.winner_side === 'home'}>
-				{#if match.status === 'live'}<span class="break" class:on={match.breaking_side === 'home'}></span>{/if}
-				<span class="txt">{match.home.name}</span>
-				{#if framePoints}<span class="frame-pts">{match.home.frame_points}</span>{/if}
-			</div>
-			{#key match.home.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{match.home.score}</div>{/key}
-			<div class="race">
-				<span>{raceLabel(match)}</span>
-				<small>{match.game_type.name}</small>
-			</div>
-			{#key match.away.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{match.away.score}</div>{/key}
-			<div class="name away" class:winner={match.winner_side === 'away'}>
-				{#if framePoints}<span class="frame-pts">{match.away.frame_points}</span>{/if}
-				<span class="txt">{match.away.name}</span>
-				{#if match.status === 'live'}<span class="break" class:on={match.breaking_side === 'away'}></span>{/if}
-			</div>
+	<div class="main">
+		<div class="name home" class:winner={match.winner_side === 'home'}>
+			{#if match.status === 'live'}<span class="break" class:on={match.breaking_side === 'home'}></span>{/if}
+			<span class="txt">{sideName(match, 'home')}</span>
+			{#if framePoints}<span class="frame-pts">{match.home.frame_points}</span>{/if}
 		</div>
-	{/if}
+		{#key match.home.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{match.home.score}</div>{/key}
+		<div class="race">
+			<span>{raceLabel(match)}</span>
+			<small>{match.game_type.name}</small>
+		</div>
+		{#key match.away.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{match.away.score}</div>{/key}
+		<div class="name away" class:winner={match.winner_side === 'away'}>
+			{#if framePoints}<span class="frame-pts">{match.away.frame_points}</span>{/if}
+			<span class="txt">{sideName(match, 'away')}</span>
+			{#if match.status === 'live'}<span class="break" class:on={match.breaking_side === 'away'}></span>{/if}
+		</div>
+	</div>
 
 	{#if view !== 'winner' && meta && showMeta}
 		<div class="meta">{meta}</div>
@@ -91,10 +87,6 @@
 		max-width: 100%;
 		font-weight: 700;
 		font-size: 22px;
-	}
-	/* Without the players row under it */
-	.teams.alone {
-		border-radius: 10px;
 	}
 	.team {
 		padding: 6px 18px;

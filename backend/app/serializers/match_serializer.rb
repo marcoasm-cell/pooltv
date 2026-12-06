@@ -38,7 +38,7 @@ module MatchSerializer
       win_condition: t.team_win_condition,
       target: t.team_target,
       rubbers: fixture.matches.size,
-      # Off: overlays show only the teams and the team score
+      # Off: overlays show the team names where the players would be
       show_player_names: t.show_player_names,
       home: team_side(fixture.home_entry, fixture.home_score),
       away: team_side(fixture.away_entry, fixture.away_score)
