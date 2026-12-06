@@ -129,6 +129,7 @@
 				{:else}
 					<h2 class="font-display text-xl font-bold">{table.name}</h2>
 					<button class="btn btn-ghost btn-sm" onclick={() => startEdit(table)}>{t('tables.edit')}</button>
+					<a class="btn btn-dark btn-sm" href="/tables/{table.id}">{t('manage.open')}</a>
 				{/if}
 				<div class="ml-auto flex flex-wrap items-center gap-1 text-sm text-gray-600">
 					<span class="mr-2 flex overflow-hidden rounded-md ring-1 ring-gray-200">
