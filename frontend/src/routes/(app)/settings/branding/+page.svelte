@@ -8,6 +8,9 @@
 	const s = settings.state;
 	const { run, saveOverlay } = settings;
 
+	/** The overlays' gold, the theme colour until the club picks its own */
+	const DEFAULT_THEME_COLOR = '#f8c045';
+
 	$effect(() => {
 		settings.load();
 	});
@@ -57,6 +60,19 @@
 					{/if}
 				</div>
 			</div>
+		</div>
+
+		<div class="mb-6 flex flex-wrap items-center gap-4">
+			<input type="color" class="h-10 w-14 cursor-pointer rounded border border-gray-200 bg-white p-1"
+				aria-label={t('settings.themeColor')} value={o.theme_color ?? DEFAULT_THEME_COLOR}
+				onchange={(e) => saveOverlay({ theme_color: e.currentTarget.value })} />
+			<div class="flex flex-col gap-1">
+				<span class="text-sm font-medium">{t('settings.themeColor')}</span>
+				<span class="text-xs text-gray-500">{t('settings.themeColorHelp')}</span>
+			</div>
+			{#if o.theme_color && o.theme_color.toLowerCase() !== DEFAULT_THEME_COLOR}
+				<button class="link-danger" onclick={() => saveOverlay({ theme_color: DEFAULT_THEME_COLOR })}>{t('settings.themeColorReset')}</button>
+			{/if}
 		</div>
 
 		<div class="mb-6 grid gap-4 sm:grid-cols-3">

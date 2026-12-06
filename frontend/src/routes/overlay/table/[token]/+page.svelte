@@ -16,6 +16,7 @@
 	import { publicUrl } from '#lib/public/links.ts';
 	import Scoreboard from '#lib/overlay/Scoreboard.svelte';
 	import { matchCaption, tableView, useClock } from '#lib/overlay/state.svelte.ts';
+	import { applyThemeColor } from '#lib/overlay/theme.ts';
 	import type { Branding, PoolTable } from '#lib/types.ts';
 
 	const token = $derived(page.params.token!);
@@ -48,6 +49,8 @@
 			error = (e as Error).message;
 		}
 	}
+
+	$effect(() => applyThemeColor(branding?.theme_color));
 
 	$effect(() => {
 		load();
@@ -183,7 +186,7 @@
 		text-overflow: ellipsis;
 	}
 	.waiting strong {
-		color: #f8c045;
+		color: var(--accent, #f8c045);
 		flex: none;
 	}
 	.error {

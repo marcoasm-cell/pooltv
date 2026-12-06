@@ -12,7 +12,9 @@ class Account < ApplicationRecord
     # Seconds each sponsor stays in the header before the next one
     "sponsor_seconds" => 8,
     # QR code to the public page of the match or tournament on the overlays
-    "show_qr" => true
+    "show_qr" => true,
+    # The club's theme colour: the accent of the overlays (bars, highlights), "#rrggbb"
+    "theme_color" => "#f8c045"
   }.freeze
 
   include HasLogo
@@ -31,6 +33,7 @@ class Account < ApplicationRecord
   has_secure_token :overlay_token, length: 32
 
   validates :name, presence: true
+  validate :theme_color_is_hex
 
   def game_types
     GameType.where(account_id: [ nil, id ]).order(:name)
@@ -42,5 +45,12 @@ class Account < ApplicationRecord
 
   def broadcast_stream
     "account:#{id}"
+  end
+
+  private
+
+  def theme_color_is_hex
+    color = (overlay_settings || {})["theme_color"]
+    errors.add(:overlay_settings, :invalid) unless color.nil? || color.to_s.match?(/\A#\h{6}\z/)
   end
 end

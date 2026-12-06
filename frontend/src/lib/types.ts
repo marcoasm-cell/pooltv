@@ -120,6 +120,8 @@ export interface OverlayConfig {
 	sponsor_seconds: number;
 	/** QR code to the public page of the match or tournament */
 	show_qr: boolean;
+	/** The club's theme colour, "#rrggbb": the accent of the overlays */
+	theme_color: string;
 	visible?: boolean | string;
 }
 
@@ -138,6 +140,8 @@ export interface Sponsor {
 export interface Branding {
 	name: string;
 	logo_url: string | null;
+	/** Accent colour of the overlays, "#rrggbb" */
+	theme_color?: string;
 	sponsors: Sponsor[];
 }
 

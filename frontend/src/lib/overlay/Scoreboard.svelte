@@ -126,7 +126,7 @@
 		overflow: hidden;
 		box-shadow:
 			inset 0 0 0 1px rgb(255 255 255 / 0.08),
-			inset 0 2px 0 #f8c045;
+			inset 0 2px 0 var(--accent, #f8c045);
 		background: rgb(8 8 8 / 0.94);
 	}
 	.name {
@@ -155,7 +155,7 @@
 		background: linear-gradient(270deg, transparent, rgb(176 48 42 / 0.4));
 	}
 	.name.winner {
-		color: #f8c045;
+		color: var(--accent, #f8c045);
 	}
 	.score {
 		display: grid;
@@ -172,8 +172,8 @@
 		flex-direction: column;
 		justify-content: center;
 		align-items: center;
-		background: #f8c045;
-		color: #000;
+		background: var(--accent, #f8c045);
+		color: var(--accent-ink, #000);
 		font-size: 16px;
 		font-weight: 700;
 		letter-spacing: 0.06em;
@@ -194,8 +194,8 @@
 		flex: none;
 	}
 	.break.on {
-		background: #f8c045;
-		box-shadow: 0 0 10px #f8c045;
+		background: var(--accent, #f8c045);
+		box-shadow: 0 0 10px var(--accent, #f8c045);
 	}
 	.meta,
 	.banner {
@@ -214,8 +214,8 @@
 	.banner {
 		margin-top: 0;
 		margin-bottom: 8px;
-		background: #f8c045;
-		color: #0c100e;
+		background: var(--accent, #f8c045);
+		color: var(--accent-ink, #0c100e);
 		font-size: 22px;
 		font-weight: 800;
 		text-transform: uppercase;

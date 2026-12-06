@@ -75,4 +75,19 @@ class BrandingTest < ActionDispatch::IntegrationTest
     post "/api/sponsors", params: { name: "X" }, headers: { "Authorization" => "Bearer #{json["token"]}" }
     assert_response :forbidden
   end
+
+  test "the club's theme colour reaches the overlays" do
+    get "/api/overlay/tables/#{@table["overlay_token"]}"
+    assert_equal "#f8c045", json.dig("branding", "theme_color")
+
+    patch "/api/account", params: { overlay_settings: { theme_color: "#1e5aa8" } }, headers: @auth
+    assert_response :success
+    assert_equal "#1e5aa8", json.dig("overlay_settings", "theme_color")
+
+    get "/api/overlay/all/#{json["overlay_token"]}"
+    assert_equal "#1e5aa8", json.dig("branding", "theme_color")
+
+    patch "/api/account", params: { overlay_settings: { theme_color: "blue" } }, headers: @auth
+    assert_response :unprocessable_content
+  end
 end

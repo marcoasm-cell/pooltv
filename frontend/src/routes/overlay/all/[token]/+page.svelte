@@ -19,6 +19,7 @@
 	import { publicUrl } from '#lib/public/links.ts';
 	import Scoreboard from '#lib/overlay/Scoreboard.svelte';
 	import { playersHidden, raceLabel, tableView, teamTargetLabel, useClock, winnerName } from '#lib/overlay/state.svelte.ts';
+	import { applyThemeColor } from '#lib/overlay/theme.ts';
 	import type { Branding, OverlayConfig, PoolTable } from '#lib/types.ts';
 
 	const token = $derived(page.params.token!);
@@ -27,6 +28,7 @@
 	let branding = $state<Branding | null>(null);
 	let error = $state('');
 	const clock = useClock();
+	$effect(() => applyThemeColor(branding?.theme_color));
 
 	const layout = $derived(page.url.searchParams.get('layout') ?? config?.all_tables_layout ?? 'split');
 	const framed = $derived(page.url.searchParams.get('frame') !== '0');
@@ -408,8 +410,8 @@
 	}
 	.group header {
 		padding: 6px 14px;
-		background: #f8c045;
-		color: #000;
+		background: var(--accent, #f8c045);
+		color: var(--accent-ink, #000);
 		font-weight: 800;
 		font-size: 18px;
 		text-transform: uppercase;
@@ -446,7 +448,7 @@
 		justify-content: flex-end;
 	}
 	.p.win {
-		color: #f8c045;
+		color: var(--accent, #f8c045);
 	}
 	.s {
 		margin-top: 8px;
@@ -473,14 +475,14 @@
 		font-size: 17px;
 	}
 	.row.done .info {
-		color: #f8c045;
+		color: var(--accent, #f8c045);
 		opacity: 1;
 	}
 	.dot {
 		width: 10px;
 		height: 10px;
 		border-radius: 50%;
-		background: #f8c045;
+		background: var(--accent, #f8c045);
 		flex: none;
 	}
 	.ticker {
@@ -490,7 +492,7 @@
 		bottom: 0;
 		height: 52px;
 		overflow: hidden;
-		border-top: 2px solid #f8c045;
+		border-top: 2px solid var(--accent, #f8c045);
 		background: rgb(8 8 8 / 0.94);
 		display: flex;
 		align-items: center;
@@ -506,7 +508,7 @@
 		border-right: 1px solid rgb(255 255 255 / 0.15);
 	}
 	.tick b {
-		color: #f8c045;
+		color: var(--accent, #f8c045);
 		margin-right: 12px;
 		text-transform: uppercase;
 	}
@@ -518,7 +520,7 @@
 	.tick i {
 		margin-left: 10px;
 		font-style: normal;
-		color: #f8c045;
+		color: var(--accent, #f8c045);
 		font-size: 16px;
 		text-transform: uppercase;
 	}

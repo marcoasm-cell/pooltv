@@ -349,7 +349,7 @@
 		font-weight: 700;
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
-		color: #f8c045;
+		color: var(--accent, #f8c045);
 		white-space: nowrap;
 	}
 	.pill.idle {

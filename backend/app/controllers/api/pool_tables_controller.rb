@@ -54,7 +54,7 @@ class Api::PoolTablesController < ApplicationController
   def table_params
     permitted = params.permit(:name, :position, :active)
     if params[:overlay_settings].is_a?(ActionController::Parameters)
-      permitted[:overlay_settings] = params[:overlay_settings].permit(:visible, *Account::OVERLAY_DEFAULTS.keys).to_h
+      permitted[:overlay_settings] = params[:overlay_settings].permit(:visible, *(Account::OVERLAY_DEFAULTS.keys - [ "theme_color" ])).to_h
     end
     permitted
   end
