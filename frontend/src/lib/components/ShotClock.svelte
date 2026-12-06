@@ -1,128 +1,73 @@
 <!--
   Shot clock of the scoring screen: the time a player has for each shot.
-  It runs on this device only (not sent to the server or the overlays).
+  Its state lives on the server (one clock per table), so every tablet at the
+  table and the overlays show the same time; each tap here goes to the server.
   Tap the time to (re)start it for the next shot; each side has one extension
-  per rack. Beeps over the last 5 seconds and when the time runs out.
+  per rack. A score change stops it at full time (done by the server).
+  Sounds at 10 s left (one beep), at 5 s (two higher beeps) and when the time
+  runs out (a long tone and a vibration).
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { api } from '#lib/api.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import type { Side } from '#lib/types.ts';
+	import { useShotClock } from '#lib/shotClock.svelte.ts';
+	import type { ShotClockState, Side } from '#lib/types.ts';
 
 	type Props = {
-		/** Changes on every score change: the clock stops and goes back to full */
-		shotKey: string;
-		/** Changes on a new rack/match: the extensions are available again */
-		rackKey: string;
+		tableId: number;
+		state: ShotClockState;
 		names: Record<Side, string>;
 		colors: Record<Side, string>;
-		onclose: () => void;
+		disabled?: boolean;
+		/** The server's answer, so the screen need not wait for the broadcast */
+		onchange: (state: ShotClockState) => void;
+		onerror?: (e: unknown) => void;
 	};
-	let { shotKey, rackKey, names, colors, onclose }: Props = $props();
+	let { tableId, state, names, colors, disabled = false, onchange, onerror }: Props = $props();
 
 	const SIDES = ['home', 'away'] as const;
 	const DURATIONS = [30, 35, 45, 60];
-	const STORAGE_KEY = 'pool-tv.shotClock';
 
-	function saved(): number {
-		try {
-			const n = Number(localStorage.getItem(STORAGE_KEY));
-			if (DURATIONS.includes(n)) return n;
-		} catch {
-			/* storage unavailable */
-		}
-		return 30;
-	}
-
-	const initial = saved();
-	let seconds = $state(initial);
+	const clock = useShotClock(() => state);
+	const seconds = $derived(state.seconds);
 	const extension = $derived(seconds); // an extension adds one full shot time
-	let remainingMs = $state(initial * 1000);
-	let fullMs = $state(initial * 1000); // what the bar shows as full
-	let running = $state(false);
-	let deadline = 0;
-	let usedExt = $state<Side[]>([]);
-
-	const remaining = $derived(Math.max(0, Math.ceil(remainingMs / 1000)));
-	const expired = $derived(remainingMs <= 0);
+	const remaining = $derived(Math.max(0, clock.remaining));
+	const expired = $derived(clock.expired);
 	const warn = $derived(!expired && remaining <= 10);
-	const progress = $derived(Math.min(1, remainingMs / fullMs));
 
-	function setDuration(n: number) {
-		seconds = n;
+	async function send(op: string, extra: Record<string, unknown> = {}) {
+		unlockAudio();
 		try {
-			localStorage.setItem(STORAGE_KEY, String(n));
-		} catch {
-			/* lasts for this page only */
-		}
-		reset();
-	}
-
-	function reset() {
-		running = false;
-		remainingMs = fullMs = seconds * 1000;
-	}
-
-	function restart() {
-		unlockAudio();
-		remainingMs = fullMs = seconds * 1000;
-		deadline = performance.now() + remainingMs;
-		lastBeep = remaining;
-		running = true;
-	}
-
-	function togglePause() {
-		unlockAudio();
-		if (running) {
-			running = false;
-			remainingMs = Math.max(0, deadline - performance.now());
-		} else if (!expired) {
-			deadline = performance.now() + remainingMs;
-			running = true;
+			onchange(await api<ShotClockState>(`/pool_tables/${tableId}/shot_clock`, { method: 'POST', body: { op, ...extra } }));
+		} catch (e) {
+			onerror?.(e);
 		}
 	}
 
-	function extend(side: Side) {
-		if (usedExt.includes(side)) return;
-		usedExt = [...usedExt, side];
-		remainingMs += extension * 1000;
-		fullMs = Math.max(fullMs, remainingMs);
-		if (running) deadline += extension * 1000;
-	}
+	const restart = () => send('restart');
+	const togglePause = () => send(clock.running ? 'pause' : 'resume');
+	const extend = (side: Side) => send('extend', { side });
+	const setDuration = (n: number) => send('duration', { seconds: n });
 
-	// A score change ends the shot; a new rack gives back the extensions
-	let lastShot = untrack(() => shotKey);
+	// Sounds when the count crosses 10 s and 5 s left, and when the time runs out
+	let lastSecond = 0;
+	let wasRunning = false;
 	$effect(() => {
-		if (shotKey !== lastShot) {
-			lastShot = shotKey;
-			untrack(reset);
+		const s = remaining;
+		const running = clock.running;
+		const crossed = (n: number) => running && wasRunning && lastSecond > n && s <= n;
+		if (wasRunning && !running && clock.expired) {
+			beep(880, 1);
+			navigator.vibrate?.([300, 100, 300]);
+		} else if (crossed(5)) {
+			beep(880, 0.15);
+			beep(880, 0.15, 0.22);
+			navigator.vibrate?.(150);
+		} else if (crossed(10)) {
+			beep(660, 0.2);
 		}
-	});
-	let lastRack = untrack(() => rackKey);
-	$effect(() => {
-		if (rackKey !== lastRack) {
-			lastRack = rackKey;
-			usedExt = [];
-		}
-	});
-
-	// Ticking
-	let lastBeep = 0;
-	$effect(() => {
-		if (!running) return;
-		const timer = setInterval(() => {
-			remainingMs = Math.max(0, deadline - performance.now());
-			const s = Math.ceil(remainingMs / 1000);
-			if (remainingMs <= 0) {
-				running = false;
-				beep(880, 0.9);
-				navigator.vibrate?.([300, 100, 300]);
-			} else if (s <= 5 && s !== lastBeep) {
-				beep(660, 0.12);
-			}
-			lastBeep = s;
-		}, 100);
-		return () => clearInterval(timer);
+		lastSecond = s;
+		wasRunning = running;
 	});
 
 	// Sound: the Web Audio context needs a tap to start (autoplay rules)
@@ -135,16 +80,22 @@
 			/* no sound on this device */
 		}
 	}
-	function beep(freq: number, duration: number) {
+	// Any tap on the scoring screen unlocks it, so a tablet that only scores also beeps
+	$effect(() => {
+		window.addEventListener('pointerdown', unlockAudio);
+		return () => window.removeEventListener('pointerdown', unlockAudio);
+	});
+	function beep(freq: number, duration: number, delay = 0) {
 		if (!audio) return;
+		const at = audio.currentTime + delay;
 		const osc = audio.createOscillator();
 		const gain = audio.createGain();
 		osc.frequency.value = freq;
-		gain.gain.setValueAtTime(0.25, audio.currentTime);
-		gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
+		gain.gain.setValueAtTime(0.25, at);
+		gain.gain.exponentialRampToValueAtTime(0.001, at + duration);
 		osc.connect(gain).connect(audio.destination);
-		osc.start();
-		osc.stop(audio.currentTime + duration);
+		osc.start(at);
+		osc.stop(at + duration);
 	}
 	$effect(() => () => {
 		audio?.close().catch(() => {});
@@ -154,7 +105,7 @@
 <div class="clock mt-3 flex flex-wrap items-center gap-2 p-2 sm:flex-nowrap" class:warn class:expired>
 	<div class="flex items-center gap-2 px-1">
 		<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/70 uppercase">{t('score.shotClock')}</span>
-		<select class="rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-sm text-white" value={seconds}
+		<select class="rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-sm text-white" value={seconds} {disabled}
 			onchange={(e) => setDuration(Number(e.currentTarget.value))} aria-label={t('score.shotClockDuration')}>
 			{#each DURATIONS as n (n)}<option value={n} class="text-black">{n} s</option>{/each}
 		</select>
@@ -164,16 +115,16 @@
 		{#if j === 1}
 			<!-- The time: tap to start the clock for the next shot -->
 			<button class="time relative order-first flex min-w-40 flex-1 flex-col items-center overflow-hidden rounded-xl px-4 py-1.5 sm:order-none"
-				onclick={restart} aria-label={t('score.shotClockRestart')} title={t('score.shotClockRestart')}>
+				{disabled} onclick={restart} aria-label={t('score.shotClockRestart')} title={t('score.shotClockRestart')}>
 				<span class="font-display text-4xl leading-none font-extrabold tabular-nums">{expired ? t('score.shotClockTime') : remaining}</span>
 				<span class="mt-1 text-[11px] font-semibold text-white/60">
-					{t(running || expired ? 'score.shotClockRestart' : 'score.shotClockStart')}
+					{t(clock.running || expired ? 'score.shotClockRestart' : 'score.shotClockStart')}
 				</span>
-				<span class="bar absolute inset-x-0 bottom-0 h-1 origin-left" style:transform="scaleX({progress})"></span>
+				<span class="bar absolute inset-x-0 bottom-0 h-1 origin-left" style:transform="scaleX({clock.progress})"></span>
 			</button>
 		{/if}
 		<button class="ext flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition disabled:opacity-35"
-			disabled={usedExt.includes(side)} onclick={() => extend(side)}
+			disabled={disabled || state.used_ext.includes(side)} onclick={() => extend(side)}
 			title={t('score.shotClockExtension', { name: names[side], n: extension })}>
 			<span class="h-2 w-2 shrink-0 rounded-full" style:background={colors[side]}></span>
 			<span class="max-w-28 truncate">{names[side]}</span>
@@ -181,11 +132,11 @@
 		</button>
 	{/each}
 
-	<button class="ext grid h-10 w-10 shrink-0 place-items-center rounded-full disabled:opacity-35" disabled={expired && !running}
-		onclick={togglePause} aria-label={t(running ? 'score.shotClockPause' : 'score.shotClockResume')} title={t(running ? 'score.shotClockPause' : 'score.shotClockResume')}>
-		{running ? '❚❚' : '▶'}
+	<button class="ext grid h-10 w-10 shrink-0 place-items-center rounded-full disabled:opacity-35" disabled={disabled || (expired && !clock.running)}
+		onclick={togglePause} aria-label={t(clock.running ? 'score.shotClockPause' : 'score.shotClockResume')} title={t(clock.running ? 'score.shotClockPause' : 'score.shotClockResume')}>
+		{clock.running ? '❚❚' : '▶'}
 	</button>
-	<button class="ext grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/60" onclick={onclose} aria-label={t('score.shotClockOff')} title={t('score.shotClockOff')}>✕</button>
+	<button class="ext grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/60 disabled:opacity-35" {disabled} onclick={() => send('off')} aria-label={t('score.shotClockOff')} title={t('score.shotClockOff')}>✕</button>
 </div>
 
 <style>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -191,6 +191,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "current_match_id"
+    t.jsonb "shot_clock", default: {}, null: false
     t.index ["account_id"], name: "index_pool_tables_on_account_id"
     t.index ["current_match_id"], name: "index_pool_tables_on_current_match_id"
     t.index ["overlay_token"], name: "index_pool_tables_on_overlay_token", unique: true

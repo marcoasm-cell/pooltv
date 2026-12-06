@@ -1,5 +1,6 @@
 # Pushes live state to the overlays and apps over Action Cable.
 #   table:<id>   - the OBS overlay of one table
+#                  (also { type: "shot_clock" } messages, see HasShotClock)
 #   account:<id> - the all-tables overlay, the admin and the scoring app
 #   public:match:<id>, public:tournament:<id> - the public pages (QR code)
 # Payloads are full snapshots, so a client only has to replace what it has.
@@ -57,6 +58,13 @@ module Broadcaster
     payload = { type: "branding", branding: BrandingSerializer.call(account) }
     ActionCable.server.broadcast(account.broadcast_stream, payload)
     account.pool_tables.each { |t| ActionCable.server.broadcast(t.broadcast_stream, payload) }
+  end
+
+  # Shot clock of a table: small and frequent, so apart from the table snapshot
+  def shot_clock(table)
+    payload = { type: "shot_clock", table_id: table.id, shot_clock: table.shot_clock_state }
+    ActionCable.server.broadcast(table.broadcast_stream, payload)
+    ActionCable.server.broadcast("account:#{table.account_id}", payload)
   end
 
   def pending

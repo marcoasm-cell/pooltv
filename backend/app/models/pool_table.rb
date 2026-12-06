@@ -1,4 +1,6 @@
 class PoolTable < ApplicationRecord
+  include HasShotClock
+
   belongs_to :account
   belongs_to :current_match, class_name: "Match", optional: true
   has_many :matches, dependent: :nullify

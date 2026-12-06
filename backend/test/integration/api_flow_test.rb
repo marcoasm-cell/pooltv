@@ -62,6 +62,48 @@ class ApiFlowTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "the shot clock is kept on the table and sent to every device" do
+    post "/api/pool_tables", params: { name: "Table 1" }, headers: @auth
+    table = json
+    a = post("/api/players", params: { name: "Ana" }, headers: @auth) && json
+    b = post("/api/players", params: { name: "Rui" }, headers: @auth) && json
+    gt = GameType.find_by(key: "pt_pool")
+    post "/api/matches", params: { game_type_id: gt.id, target: 5, home: [ a["id"] ], away: [ b["id"] ], pool_table_id: table["id"] }, headers: @auth
+    match_id = json["id"]
+    post "/api/matches/#{match_id}/start", params: { breaking_side: "home" }, headers: @auth
+
+    post "/api/users", params: { name: "Scorer", email: "s@example.com", password: "secret123", role: "scorer" }, headers: @auth
+    post "/api/login", params: { email: "s@example.com", password: "secret123" }
+    scorer = { "Authorization" => "Bearer #{json["token"]}" }
+    clock = "/api/pool_tables/#{table["id"]}/shot_clock"
+
+    assert_broadcasts("table:#{table["id"]}", 1) do
+      post clock, params: { op: "on" }, headers: scorer
+    end
+    assert_response :success
+    post clock, params: { op: "duration", seconds: 45 }, headers: scorer
+    post clock, params: { op: "restart" }, headers: scorer
+    assert json["running"]
+    assert_in_delta 45_000, json["remaining_ms"], 1_000
+    post clock, params: { op: "extend", side: "home" }, headers: scorer
+    assert_equal [ "home" ], json["used_ext"]
+    assert_in_delta 90_000, json["remaining_ms"], 1_000
+    post clock, params: { op: "pause" }, headers: scorer
+    assert_not json["running"]
+
+    # The overlay gets it with the table
+    get "/api/overlay/tables/#{table["overlay_token"]}"
+    assert_equal [ true, 45, [ "home" ] ], json.dig("table", "shot_clock").values_at("on", "seconds", "used_ext")
+
+    # A rack won: the clock stops at full time and the extensions come back
+    post "/api/matches/#{match_id}/score", params: { side: "away" }, headers: scorer
+    get "/api/pool_tables/#{table["id"]}", headers: scorer
+    assert_equal [ false, 45_000, [] ], json["shot_clock"].values_at("running", "remaining_ms", "used_ext")
+
+    post clock, params: { op: "nope" }, headers: scorer
+    assert_response :unprocessable_entity
+  end
+
   test "regenerating a table token kills the old overlay link" do
     post "/api/pool_tables", params: { name: "Table 1" }, headers: @auth
     old = json

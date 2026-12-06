@@ -150,12 +150,23 @@ export interface Branding {
 	sponsors: Sponsor[];
 }
 
+/** Shot clock of a table, shared by every device and overlay (remaining_ms: when it was sent) */
+export interface ShotClockState {
+	on: boolean;
+	seconds: number;
+	running: boolean;
+	remaining_ms: number;
+	full_ms: number;
+	used_ext: Side[];
+}
+
 export interface PoolTable {
 	id: number;
 	name: string;
 	position: number;
 	active: boolean;
 	overlay: OverlayConfig;
+	shot_clock: ShotClockState;
 	overlay_token?: string;
 	current_match: Match | null;
 	/** players_hidden: a team match rubber whose player names stay off the overlays; team_names then come along */

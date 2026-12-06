@@ -118,6 +118,11 @@
 			onMessage: (msg) => {
 				// Branding or account settings changed: the layout and the badge may have too
 				if (msg.type === 'branding') return load();
+				if (msg.type === 'shot_clock') {
+					const table = tables.find((t) => t.id === msg.table_id);
+					if (table) table.shot_clock = msg.shot_clock;
+					return;
+				}
 				if (msg.type !== 'table') return;
 				const i = tables.findIndex((t) => t.id === msg.table.id);
 				if (i >= 0) tables[i] = msg.table;
@@ -144,7 +149,7 @@
 					</span>
 					<div class="pane-stage">
 						{#if m && (view === 'live' || view === 'winner')}
-							<Scoreboard match={m} {view} tableName={table.name} showMeta={false}
+							<Scoreboard match={m} {view} tableName={table.name} showMeta={false} shotClock={table.shot_clock}
 								showTeams={!(m.fixture_id && sharedTeamMatches.has(m.fixture_id))} />
 						{:else}
 							<div class="pane-wait">

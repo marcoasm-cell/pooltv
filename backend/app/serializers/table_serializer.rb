@@ -10,6 +10,7 @@ module TableSerializer
     data = {
       id: table.id, name: table.name, position: table.position, active: table.active,
       overlay: table.overlay_config,
+      shot_clock: table.shot_clock_state,
       current_match: table.current_match && MatchSerializer.call(table.current_match),
       next_match: up_next && MatchSerializer.call(up_next, fixture: false)
     }

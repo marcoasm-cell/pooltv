@@ -11,7 +11,7 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { raceLabel } from '#lib/overlay/state.svelte.ts';
-	import type { Fixture, Match, PoolTable, Side } from '#lib/types.ts';
+	import type { Fixture, Match, PoolTable, ShotClockState, Side } from '#lib/types.ts';
 	import QrCode from '#lib/components/QrCode.svelte';
 	import ShotClock from '#lib/components/ShotClock.svelte';
 	import { publicUrl } from '#lib/public/links.ts';
@@ -121,21 +121,16 @@
 	const qrUrl = $derived(qrMatch ? publicUrl(qrMatch) : null);
 	let showQr = $state(false);
 
-	// Shot clock (this device only): on/off remembered on the tablet
-	const SHOT_CLOCK_KEY = 'pool-tv.shotClockOn';
-	let shotClock = $state((() => {
+	// Shot clock: one per table, kept on the server so every tablet and overlay shows it
+	const shotClock = $derived(!!table?.shot_clock?.on);
+	function setShotClockState(state: ShotClockState) {
+		if (table) table.shot_clock = state;
+	}
+	async function setShotClock(on: boolean) {
 		try {
-			return localStorage.getItem(SHOT_CLOCK_KEY) === '1';
-		} catch {
-			return false;
-		}
-	})());
-	function setShotClock(on: boolean) {
-		shotClock = on;
-		try {
-			localStorage.setItem(SHOT_CLOCK_KEY, on ? '1' : '0');
-		} catch {
-			/* lasts for this page only */
+			setShotClockState(await api<ShotClockState>(`/pool_tables/${tableId}/shot_clock`, { method: 'POST', body: { op: on ? 'on' : 'off' } }));
+		} catch (e) {
+			error = errorMessage(e);
 		}
 	}
 
@@ -158,6 +153,7 @@
 				if ((msg.table.next_match?.id ?? null) !== (table?.queue?.[0]?.id ?? null)) reload();
 				table = { ...table, ...msg.table };
 			}
+			if (msg.type === 'shot_clock' && msg.table_id === tableId) setShotClockState(msg.shot_clock);
 			if (msg.type === 'match') {
 				const queued = table?.queue?.some((q) => q.id === msg.match.id);
 				if (queued || (msg.match.pool_table_id === tableId && msg.match.status === 'scheduled')) reload();
@@ -467,13 +463,15 @@
 		</div>
 
 		{#if shotClock}
-			<!-- A score change ends the shot; a new rack gives back the extensions (points mode: once per game) -->
+			<!-- The server stops it on a score change and gives back the extensions in a new rack -->
 			<ShotClock
-				shotKey="{m.id}:{m.home.score}:{m.away.score}:{m.home.frame_points}:{m.away.frame_points}"
-				rackKey={pointsMode ? String(m.id) : `${m.id}:${m.home.score + m.away.score}`}
+				{tableId}
+				state={table!.shot_clock}
 				names={{ home: m.home.name, away: m.away.name }}
 				colors={{ home: colorOf(m, 'home'), away: colorOf(m, 'away') }}
-				onclose={() => setShotClock(false)} />
+				disabled={!live.connected}
+				onchange={setShotClockState}
+				onerror={(e) => (error = errorMessage(e))} />
 		{/if}
 
 		{#if pointsMode}

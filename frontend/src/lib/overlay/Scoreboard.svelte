@@ -2,7 +2,8 @@
 <script lang="ts">
 	import { fly, fade } from 'svelte/transition';
 	import { t } from '../i18n/index.svelte.ts';
-	import type { Match } from '../types.ts';
+	import type { Match, ShotClockState } from '../types.ts';
+	import { useShotClock } from '../shotClock.svelte.ts';
 	import { matchCaption, raceLabel, sideName, teamTargetLabel, winnerName } from './state.svelte.ts';
 
 	let {
@@ -10,7 +11,8 @@
 		view,
 		tableName,
 		showMeta = true,
-		showTeams = true
+		showTeams = true,
+		shotClock = null
 	}: {
 		match: Match;
 		view: 'live' | 'winner';
@@ -18,7 +20,12 @@
 		showMeta?: boolean;
 		/** Off when the team score is already shown elsewhere (split overlay header) */
 		showTeams?: boolean;
+		/** The table's shot clock: shown under the score while it is on and the match is live */
+		shotClock?: ShotClockState | null;
 	} = $props();
+
+	const clock = useShotClock(() => shotClock);
+	const showClock = $derived(view === 'live' && match.status === 'live' && !!shotClock?.on);
 
 	const tm = $derived(match.team_match);
 	const meta = $derived(matchCaption(match, tableName));
@@ -60,6 +67,14 @@
 		</div>
 	</div>
 
+	{#if showClock}
+		<div class="shot-clock" class:warn={!clock.expired && clock.remaining <= 10} class:expired={clock.expired}
+			in:fly={{ y: -10, duration: 250 }} out:fade={{ duration: 200 }}>
+			<span class="sc-time">{clock.expired ? t('score.shotClockTime') : clock.remaining}</span>
+			<span class="sc-bar" style:transform="scaleX({clock.progress})"></span>
+		</div>
+	{/if}
+
 	{#if view !== 'winner' && meta && showMeta}
 		<div class="meta">{meta}</div>
 	{/if}
@@ -77,6 +92,45 @@
 		/* The sizes below follow the room the board gets, not the canvas */
 		container-type: inline-size;
 		filter: drop-shadow(0 8px 24px rgb(0 0 0 / 0.45));
+	}
+	/* Shot clock: a small tab under the score */
+	.shot-clock {
+		position: relative;
+		min-width: 110px;
+		padding: 4px 18px 7px;
+		border-radius: 0 0 10px 10px;
+		background: rgb(8 8 8 / 0.94);
+		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+		overflow: hidden;
+		text-align: center;
+	}
+	.sc-time {
+		font-family: 'Manrope', 'Inter', sans-serif;
+		font-size: 26px;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+	}
+	.sc-bar {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 3px;
+		transform-origin: left;
+		background: var(--accent, #f8c045);
+		transition: transform 0.1s linear;
+	}
+	.shot-clock.warn .sc-time {
+		color: #fbbf24;
+	}
+	.shot-clock.warn .sc-bar {
+		background: #fbbf24;
+	}
+	.shot-clock.expired .sc-time {
+		color: #fca5a5;
+	}
+	.shot-clock.expired {
+		box-shadow: inset 0 0 0 1.5px #ef4444;
 	}
 	.teams {
 		display: flex;

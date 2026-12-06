@@ -27,6 +27,7 @@ Rails.application.routes.draw do
       member do
         post :regenerate_token
         post :clear
+        post :shot_clock
       end
     end
     resources :players, only: %i[index show create update destroy]

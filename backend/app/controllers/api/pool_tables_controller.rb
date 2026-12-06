@@ -1,5 +1,5 @@
 class Api::PoolTablesController < ApplicationController
-  before_action :require_manager!, except: %i[index show]
+  before_action :require_manager!, except: %i[index show shot_clock]
   before_action :set_table, except: %i[index create]
 
   def index
@@ -43,6 +43,15 @@ class Api::PoolTablesController < ApplicationController
 
     @table.update!(current_match: nil)
     render json: TableSerializer.call(@table, admin: true)
+  end
+
+  # A scorer's tap on the shot clock: { op, seconds (duration), side (extend) }
+  def shot_clock
+    op = params.require(:op).to_s
+    return render json: { error: "unknown op" }, status: :unprocessable_entity unless op.in?(PoolTable::SHOT_CLOCK_OPS)
+
+    @table.shot_clock_op!(op, seconds: params[:seconds], side: params[:side].to_s)
+    render json: @table.shot_clock_state
   end
 
   private

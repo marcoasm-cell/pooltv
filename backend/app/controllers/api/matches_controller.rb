@@ -72,6 +72,7 @@ class Api::MatchesController < ApplicationController
   def start
     table = params[:pool_table_id].present? ? current_account.pool_tables.find(params[:pool_table_id]) : @match.pool_table
     @match.start!(table:, breaking_side: params[:breaking_side].presence || @match.breaking_side)
+    table.shot_clock_scored!(@match)
     render json: MatchSerializer.call(@match)
   end
 
@@ -79,11 +80,13 @@ class Api::MatchesController < ApplicationController
   def score
     @match.score!(params.require(:side), points: params[:points] || 1, user: current_user,
                   frame: ActiveModel::Type::Boolean.new.cast(params[:frame]) || false)
+    @match.pool_table&.shot_clock_scored!(@match)
     render json: MatchSerializer.call(@match)
   end
 
   def undo
     @match.undo!
+    @match.pool_table&.shot_clock_scored!(@match)
     render json: MatchSerializer.call(@match)
   end
 

@@ -58,6 +58,7 @@
 			onConnected: load,
 			onMessage: (msg) => {
 				if (msg.type === 'table') table = msg.table;
+				else if (msg.type === 'shot_clock' && table) table.shot_clock = msg.shot_clock;
 				else if (msg.type === 'branding') branding = msg.branding;
 			}
 		});
@@ -79,7 +80,7 @@
 		<!-- Only visible in the OBS preview while the link is wrong -->
 		<div class="error">{t('overlay.error', { error })}</div>
 	{:else if table && match}
-		<Scoreboard {match} view={view as 'live' | 'winner'} tableName={table.name} showMeta={!framed} />
+		<Scoreboard {match} view={view as 'live' | 'winner'} tableName={table.name} showMeta={!framed} shotClock={table.shot_clock} />
 	{:else if table && view === 'waiting'}
 		<div class="waiting">
 			<strong>{table.name}</strong>
