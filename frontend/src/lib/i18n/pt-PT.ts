@@ -141,6 +141,8 @@ const ptPT = {
 	'tables.layoutHelp': 'Disposição definida em Definições; altere-a por fonte com',
 	'tables.overlayOn': 'Overlay ligado',
 	'tables.active': 'Ativa',
+	'tables.edit': 'Editar',
+	'tables.save': 'Guardar',
 	'tables.newPh': 'Nome da nova mesa, ex. Mesa 3',
 	'tables.add': 'Adicionar mesa',
 	'tables.confirmRegenerate': 'Novo link OBS para {name}? O link atual deixa de funcionar.',

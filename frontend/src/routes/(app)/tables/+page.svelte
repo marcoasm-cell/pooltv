@@ -41,7 +41,25 @@
 			newName = '';
 		});
 	};
-	const rename = (table: PoolTable, name: string) => name !== table.name && run(() => api(`/pool_tables/${table.id}`, { method: 'PATCH', body: { name } }));
+	// Table being edited (one at a time) and its draft name
+	let editingId = $state<number | null>(null);
+	let editName = $state('');
+	const startEdit = (table: PoolTable) => {
+		editingId = table.id;
+		editName = table.name;
+	};
+	const saveEdit = (e: SubmitEvent, table: PoolTable) => {
+		e.preventDefault();
+		const name = editName.trim();
+		if (!name || name === table.name) {
+			editingId = null;
+			return;
+		}
+		run(async () => {
+			await api(`/pool_tables/${table.id}`, { method: 'PATCH', body: { name } });
+			editingId = null;
+		});
+	};
 	const toggle = (table: PoolTable) => run(() => api(`/pool_tables/${table.id}`, { method: 'PATCH', body: { active: !table.active } }));
 	const toggleOverlay = (table: PoolTable) =>
 		run(() => api(`/pool_tables/${table.id}`, { method: 'PATCH', body: { overlay_settings: { visible: table.overlay.visible === false ? true : false } } }));
@@ -100,8 +118,18 @@
 		<section class="card p-5 transition" class:opacity-55={!table.active}>
 			<div class="mb-3 flex flex-wrap items-center gap-2">
 				<span class="h-3 w-3 shrink-0 rounded-full ring-4 ring-gold-100 {table.active ? 'bg-gold-400' : 'bg-gray-300'}"></span>
-				<input class="inline-edit font-display text-xl font-bold" value={table.name}
-					onchange={(e) => rename(table, e.currentTarget.value)} />
+				{#if editingId === table.id}
+					<form class="flex flex-1 flex-wrap items-center gap-2" onsubmit={(e) => saveEdit(e, table)}>
+						<!-- svelte-ignore a11y_autofocus -->
+						<input class="field min-w-0 flex-1 font-display text-xl font-bold" bind:value={editName} aria-label={t('common.name')}
+							required autofocus onkeydown={(e) => e.key === 'Escape' && (editingId = null)} />
+						<button class="btn btn-primary btn-sm">{t('tables.save')}</button>
+						<button type="button" class="btn btn-ghost btn-sm" onclick={() => (editingId = null)}>{t('common.cancel')}</button>
+					</form>
+				{:else}
+					<h2 class="font-display text-xl font-bold">{table.name}</h2>
+					<button class="btn btn-ghost btn-sm" onclick={() => startEdit(table)}>{t('tables.edit')}</button>
+				{/if}
 				<div class="ml-auto flex flex-wrap items-center gap-1 text-sm text-gray-600">
 					<span class="mr-2 flex overflow-hidden rounded-md ring-1 ring-gray-200">
 						<button class="px-2 py-0.5 hover:bg-gray-100 disabled:opacity-30" disabled={i === 0} onclick={() => move(i, -1)} aria-label={t('common.moveUp')}>↑</button>

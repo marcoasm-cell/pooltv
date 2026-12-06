@@ -142,6 +142,8 @@ const en: Record<Key, string> = {
 	'tables.layoutHelp': 'Layout set in Settings; override per source with',
 	'tables.overlayOn': 'Overlay on',
 	'tables.active': 'Active',
+	'tables.edit': 'Edit',
+	'tables.save': 'Save',
 	'tables.newPh': 'New table name, e.g. Table 3',
 	'tables.add': 'Add table',
 	'tables.confirmRegenerate': 'New OBS link for {name}? The current link stops working.',
