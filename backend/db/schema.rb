@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -159,6 +159,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000000) do
     t.string "public_token", null: false
     t.integer "home_frame_points", default: 0, null: false
     t.integer "away_frame_points", default: 0, null: false
+    t.integer "reds", default: 15, null: false
     t.index ["account_id"], name: "index_matches_on_account_id"
     t.index ["fixture_id"], name: "index_matches_on_fixture_id"
     t.index ["game_type_id"], name: "index_matches_on_game_type_id"

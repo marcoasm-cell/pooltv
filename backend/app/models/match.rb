@@ -5,6 +5,10 @@ class Match < ApplicationRecord
   SIDES = %w[home away].freeze
   KINDS = %w[singles doubles].freeze
   STATUSES = %w[scheduled live finished].freeze
+  # Snooker: reds racked per frame (full table, and the shorter variants)
+  SNOOKER_REDS = [ 15, 10, 6 ].freeze
+  # Snooker: yellow, green, brown, blue, pink, black
+  SNOOKER_COLOURS = (2..7).to_a.freeze
 
   belongs_to :account
   belongs_to :fixture, optional: true
@@ -38,6 +42,7 @@ class Match < ApplicationRecord
   validates :kind, inclusion: { in: KINDS }
   validates :status, inclusion: { in: STATUSES }
   validates :target, numericality: { greater_than: 0 }
+  validates :reds, inclusion: { in: SNOOKER_REDS }
   validates :breaking_side, :winner_side, inclusion: { in: SIDES }, allow_nil: true
   validate :pool_table_same_account
 
@@ -69,6 +74,34 @@ class Match < ApplicationRecord
 
   def frame_points(side)
     side == "home" ? home_frame_points : away_frame_points
+  end
+
+  # Snooker: points still on the table in the frame in play (nil in other
+  # games). Worked out from the frame's taps: a +1 is a red; once the reds
+  # are gone the next tap is the colour after the last red, then each tap
+  # of the lowest colour left takes it off. Fouls go in with the same balls,
+  # so a foul worth exactly the lowest colour left is read as that colour.
+  def points_remaining
+    return nil unless frames_mode?
+
+    reds_left = reds
+    colour_after_red = false
+    colours = SNOOKER_COLOURS.dup
+    current_frame_events.each do |e|
+      if reds_left.positive?
+        next unless e.points == 1
+
+        reds_left -= 1
+        colour_after_red = reds_left.zero?
+      elsif colour_after_red
+        colour_after_red = false
+      elsif e.points == colours.first
+        colours.shift
+      end
+    end
+    return reds_left * 8 + colours.sum if reds_left.positive?
+
+    (colour_after_red ? colours.last.to_i : 0) + colours.sum
   end
 
   def side_players(side)
@@ -163,7 +196,8 @@ class Match < ApplicationRecord
     end
   end
 
-  def start!(table: pool_table, breaking_side: self.breaking_side)
+  # reds: snooker only, the reds racked in each frame
+  def start!(table: pool_table, breaking_side: self.breaking_side, reds: self.reds)
     raise Errors::InvalidState, I18n.t("app_errors.match_status", status: I18n.t("match_statuses.#{status}")) unless scheduled?
     raise Errors::InvalidState, I18n.t("app_errors.match_needs_table") unless table
     raise Errors::InvalidState, I18n.t("app_errors.sides_need_players") unless lineup_complete?
@@ -178,7 +212,7 @@ class Match < ApplicationRecord
     end
 
     transaction do
-      update!(pool_table: table, status: "live", started_at: Time.current, queue_position: nil, breaking_side:)
+      update!(pool_table: table, status: "live", started_at: Time.current, queue_position: nil, breaking_side:, reds:)
       table.update!(current_match: self)
       fixture&.match_started!
     end
@@ -263,6 +297,15 @@ class Match < ApplicationRecord
       save!
     end
     self
+  end
+
+  # Snooker: the taps of the frame in play (those after the last frame won)
+  def current_frame_events
+    events = match_events.active
+    last_frame_won = events.where(frame: false).maximum(:id)
+    events = events.where(frame: true)
+    events = events.where("match_events.id > ?", last_frame_won) if last_frame_won
+    events.reorder(:id).to_a
   end
 
   def replace_players!(home:, away:)

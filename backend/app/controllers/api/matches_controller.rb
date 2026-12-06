@@ -41,7 +41,7 @@ class Api::MatchesController < ApplicationController
   def update
     raise Errors::InvalidState, I18n.t("app_errors.only_scheduled_change") unless @match.scheduled?
 
-    @match.update!(params.permit(:target, :breaking_side, :queue_position))
+    @match.update!(params.permit(:target, :breaking_side, :queue_position, :reds))
     render json: MatchSerializer.call(@match)
   end
 
@@ -71,7 +71,8 @@ class Api::MatchesController < ApplicationController
 
   def start
     table = params[:pool_table_id].present? ? current_account.pool_tables.find(params[:pool_table_id]) : @match.pool_table
-    @match.start!(table:, breaking_side: params[:breaking_side].presence || @match.breaking_side)
+    @match.start!(table:, breaking_side: params[:breaking_side].presence || @match.breaking_side,
+                  reds: params[:reds].presence&.to_i || @match.reds)
     table.shot_clock_scored!(@match)
     render json: MatchSerializer.call(@match)
   end

@@ -101,6 +101,10 @@ export interface Match {
 	pool_table_id: number | null;
 	queue_position: number | null;
 	game_type: { key: string; name: string; scoring_mode: ScoringMode };
+	/** Snooker: reds racked per frame (15, 10 or 6) */
+	reds: number;
+	/** Snooker: points left on the table in the frame in play (null when not live or not snooker) */
+	points_remaining: number | null;
 	home: MatchSide;
 	away: MatchSide;
 	fixture_id: number | null;

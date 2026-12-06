@@ -9,6 +9,9 @@ module MatchSerializer
       started_at: match.started_at, finished_at: match.finished_at,
       pool_table_id: match.pool_table_id, queue_position: match.queue_position,
       game_type: { key: match.game_type.key, name: match.game_type.name, scoring_mode: match.game_type.scoring_mode },
+      # Snooker: reds racked per frame, and the points left on the table in
+      # the frame in play (only worked out while it is played)
+      reds: match.reds, points_remaining: match.live? ? match.points_remaining : nil,
       home: side(match, "home"), away: side(match, "away"),
       fixture_id: match.fixture_id, tournament: nil, round_label: nil, team_match: nil
     }

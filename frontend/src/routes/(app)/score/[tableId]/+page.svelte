@@ -22,6 +22,8 @@
 	let error = $state('');
 	let points = $state(1);
 	let breaker = $state<Side>('home');
+	// Snooker: reds racked per frame in the next match
+	let reds = $state(15);
 	// The queue only suggests an order: the scorer may pick any game of the same
 	// tournament(s) that can be played now (queued here, on another table or on none)
 	const suggested = $derived(table?.queue?.[0] ?? null);
@@ -95,6 +97,7 @@
 		if (nextMatch && nextMatch.id !== breakerFor) {
 			breakerFor = nextMatch.id;
 			breaker = nextMatch.breaking_side ?? 'home';
+			reds = nextMatch.reds ?? 15;
 		}
 	});
 
@@ -114,6 +117,8 @@
 		{ points: 6, color: '#f28cb1' },
 		{ points: 7, color: '#111111' }
 	];
+	// Snooker: the full table and the shorter variants
+	const REDS = [15, 10, 6];
 
 	// QR code to the public page of what is played here (its tournament's, if it has one),
 	// shown big so people around the table can scan the tablet
@@ -281,7 +286,8 @@
 	const backToLast = (match: Match) =>
 		confirm(t('score.confirmBackToLast', { home: match.home.name, away: match.away.name })) && act(`/matches/${match.id}/undo`);
 	const concede = (winner: Side) => confirm(t('score.confirmConcede', { name: m![winner].name })) && act(`/matches/${m!.id}/finish`, { winner_side: winner });
-	const start = (next: Match) => act(`/matches/${next.id}/start`, { pool_table_id: tableId, breaking_side: breaker });
+	const start = (next: Match) =>
+		act(`/matches/${next.id}/start`, { pool_table_id: tableId, breaking_side: breaker, ...(next.game_type.scoring_mode === 'frames' ? { reds } : {}) });
 	const SIDES = ['home', 'away'] as const;
 	const SIDE_COLOR: Record<Side, string> = { home: '#1e5aa8', away: '#b0302a' };
 	const colorOf = (_match: Match, side: Side) => SIDE_COLOR[side];
@@ -488,6 +494,20 @@
 		{/if}
 
 		{#if framesMode}
+			{#if m.points_remaining !== null}
+				<!-- Snooker: what is still on the table, and the gap it has to cover -->
+				<div class="card-dark mt-3 flex flex-wrap items-baseline justify-center gap-x-6 gap-y-1 px-4 py-2">
+					<span class="flex items-baseline gap-2">
+						<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.pointsRemaining')}</span>
+						<span class="font-display text-2xl font-extrabold tabular-nums sm:text-3xl">{m.points_remaining}</span>
+					</span>
+					<span class="flex items-baseline gap-2">
+						<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.pointsLead')}</span>
+						<span class="font-display text-2xl font-extrabold tabular-nums sm:text-3xl">{Math.abs(m.home.frame_points - m.away.frame_points)}</span>
+					</span>
+					<span class="text-xs text-white/50">{t('score.reds')}: {m.reds}</span>
+				</div>
+			{/if}
 			<!-- Snooker: points of the frame in play (a foul: the points go to the opponent) -->
 			<div class="mt-3 grid gap-3 sm:grid-cols-2">
 				{#each SIDES as side (side)}
@@ -604,6 +624,19 @@
 							{/each}
 						</div>
 					</div>
+					{#if next.game_type.scoring_mode === 'frames'}
+						<div class="flex w-full flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
+							<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.reds')}</span>
+							<div class="flex rounded-full bg-white/5 p-1 ring-1 ring-white/10">
+								{#each REDS as n (n)}
+									<button class="flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-semibold tabular-nums transition sm:py-2 {reds === n ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white/80'}"
+										aria-pressed={reds === n} onclick={() => (reds = n)}>
+										<span class="h-2 w-2 shrink-0 rounded-full bg-[#c8102e]"></span>{n}
+									</button>
+								{/each}
+							</div>
+						</div>
+					{/if}
 					<button class="btn btn-primary w-full max-w-sm justify-center py-4 text-lg" {disabled} onclick={() => start(next)}>
 						<span class="btn-icon">▶</span>{t('score.start')}
 					</button>

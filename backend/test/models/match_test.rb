@@ -69,6 +69,39 @@ class MatchTest < ActiveSupport::TestCase
     assert_equal "home", m.winner_side
   end
 
+  test "snooker points remaining follow the reds chosen and the balls potted" do
+    m = quick_match(key: "snooker", target: 2)
+    m.start!(table: table, breaking_side: "home", reds: 6)
+    assert_equal 6, m.reds
+    assert_equal 6 * 8 + 27, m.points_remaining
+
+    m.score!("home", points: 1, frame: true)
+    m.score!("home", points: 7, frame: true) # a colour after a red goes back on
+    assert_equal 5 * 8 + 27, m.points_remaining
+    4.times { m.score!("home", points: 1, frame: true) }
+    m.score!("away", points: 4, frame: true) # a foul
+    assert_equal 8 + 27, m.points_remaining
+    m.score!("home", points: 1, frame: true) # the last red: a colour still to come
+    assert_equal 7 + 27, m.points_remaining
+    m.score!("home", points: 5, frame: true)
+    assert_equal 27, m.points_remaining
+    m.score!("home", points: 2, frame: true)
+    m.score!("home", points: 3, frame: true)
+    assert_equal 22, m.points_remaining
+    m.undo!
+    assert_equal 25, m.points_remaining
+
+    m.score!("home") # frame won: a full table again
+    assert_equal 6 * 8 + 27, m.points_remaining
+    m.undo!
+    assert_equal 25, m.points_remaining
+  end
+
+  test "snooker reds must be a known variant" do
+    m = quick_match(key: "snooker", target: 2)
+    assert_raises(ActiveRecord::RecordInvalid) { m.start!(table: table, breaking_side: "home", reds: 7) }
+  end
+
   test "frame points only in frames games" do
     m = quick_match
     m.start!(table: table, breaking_side: "home")
