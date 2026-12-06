@@ -13,6 +13,7 @@
 	import { raceLabel } from '#lib/overlay/state.svelte.ts';
 	import type { Fixture, Match, PoolTable, Side } from '#lib/types.ts';
 	import QrCode from '#lib/components/QrCode.svelte';
+	import ShotClock from '#lib/components/ShotClock.svelte';
 	import { publicUrl } from '#lib/public/links.ts';
 
 	const tableId = $derived(Number(page.params.tableId));
@@ -41,6 +42,24 @@
 	const qrMatch = $derived(m ?? nextMatch);
 	const qrUrl = $derived(qrMatch ? publicUrl(qrMatch) : null);
 	let showQr = $state(false);
+
+	// Shot clock (this device only): on/off remembered on the tablet
+	const SHOT_CLOCK_KEY = 'pool-tv.shotClockOn';
+	let shotClock = $state((() => {
+		try {
+			return localStorage.getItem(SHOT_CLOCK_KEY) === '1';
+		} catch {
+			return false;
+		}
+	})());
+	function setShotClock(on: boolean) {
+		shotClock = on;
+		try {
+			localStorage.setItem(SHOT_CLOCK_KEY, on ? '1' : '0');
+		} catch {
+			/* lasts for this page only */
+		}
+	}
 
 	async function load() {
 		table = await api<PoolTable>(`/pool_tables/${tableId}`);
@@ -260,6 +279,15 @@
 					{/each}
 				</span>
 			{/if}
+			{#if playing}
+				<button class="grid h-10 w-10 shrink-0 place-items-center rounded-full ring-1 transition hover:text-gold-300 hover:ring-gold-300/40 {shotClock ? 'text-gold-300 ring-gold-300/40' : 'text-white/70 ring-white/15'}"
+					onclick={() => setShotClock(!shotClock)} aria-pressed={shotClock}
+					aria-label={t(shotClock ? 'score.shotClockOff' : 'score.shotClockOn')} title={t(shotClock ? 'score.shotClockOff' : 'score.shotClockOn')}>
+					<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M10 2h4M12 2v3M19 6l1.5-1.5" />
+					</svg>
+				</button>
+			{/if}
 			{#if qrUrl}
 				<button class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70 ring-1 ring-white/15 transition hover:text-gold-300 hover:ring-gold-300/40"
 					onclick={() => (showQr = true)} aria-label={t('public.showQr')} title={t('public.showQr')}>
@@ -350,6 +378,16 @@
 				</button>
 			{/each}
 		</div>
+
+		{#if shotClock}
+			<!-- A score change ends the shot; a new rack gives back the extensions (points mode: once per game) -->
+			<ShotClock
+				shotKey="{m.id}:{m.home.score}:{m.away.score}"
+				rackKey={pointsMode ? String(m.id) : `${m.id}:${m.home.score + m.away.score}`}
+				names={{ home: m.home.name, away: m.away.name }}
+				colors={{ home: colorOf(m, 'home'), away: colorOf(m, 'away') }}
+				onclose={() => setShotClock(false)} />
+		{/if}
 
 		{#if pointsMode}
 			<div class="card-dark mt-3 flex flex-wrap items-center justify-center gap-2 p-2">
