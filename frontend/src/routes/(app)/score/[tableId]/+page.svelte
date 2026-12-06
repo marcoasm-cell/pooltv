@@ -22,8 +22,74 @@
 	let error = $state('');
 	let points = $state(1);
 	let breaker = $state<Side>('home');
+	// The queue only suggests an order: the scorer may pick any game of the same
+	// tournament(s) that can be played now (queued here, on another table or on none)
+	const suggested = $derived(table?.queue?.[0] ?? null);
+	let pickedId = $state<number | null>(null);
+	let tournamentGames = $state<Match[]>([]);
+	let liveGames = $state<Match[]>([]);
+	let tableNames = $state<Record<number, string>>({});
+	let showPicker = $state(false);
+	// Games to choose from: this table's queue first (in its order), then the rest
+	const choices = $derived.by(() => {
+		const queue = table?.queue ?? [];
+		const ids = new Set(queue.map((x) => x.id));
+		const rest = tournamentGames
+			.filter((x) => x.status === 'scheduled' && !ids.has(x.id))
+			.sort((a, b) => Number(a.pool_table_id !== null) - Number(b.pool_table_id !== null) || (a.queue_position ?? 0) - (b.queue_position ?? 0) || a.id - b.id);
+		return [...queue, ...rest];
+	});
+	const nextMatch = $derived(choices.find((x) => x.id === pickedId) ?? suggested);
+	const tournamentIds = $derived(
+		[...new Set([...(table?.queue ?? []), table?.current_match].map((x) => x?.tournament?.id).filter((id): id is number => !!id))].sort((a, b) => a - b).join(',')
+	);
+	const perSide = (x: Match) => (x.kind === 'doubles' ? 2 : 1);
+	// Why a game cannot start now (missing players, a player in another live game), or null
+	function blockedReason(x: Match): string | null {
+		if (x.home.players.length !== perSide(x) || x.away.players.length !== perSide(x)) return t('score.pickNoLineup');
+		const ids = new Set([...x.home.players, ...x.away.players].map((p) => p.id));
+		const busy = liveGames.find((g) => g.id !== x.id && [...g.home.players, ...g.away.players].some((p) => ids.has(p.id)));
+		return busy ? t('score.pickBusy', { table: (busy.pool_table_id && tableNames[busy.pool_table_id]) || '—' }) : null;
+	}
+	const whereOf = (x: Match) =>
+		x.pool_table_id === tableId ? t('score.pickHere') : x.pool_table_id ? tableNames[x.pool_table_id] ?? '' : t('score.pickNoTable');
+	async function loadChoices() {
+		const ids = tournamentIds;
+		if (!ids) return void ((tournamentGames = []), (liveGames = []));
+		try {
+			const [games, lives, tables] = await Promise.all([
+				api<Match[]>(`/matches?status=scheduled&tournament_id=${ids}`),
+				api<Match[]>('/matches?status=live'),
+				api<PoolTable[]>('/pool_tables')
+			]);
+			tournamentGames = games;
+			liveGames = lives;
+			tableNames = Object.fromEntries(tables.map((x) => [x.id, x.name]));
+		} catch {
+			/* only the queue of this table then */
+		}
+	}
+	// Between games, keep the other games of the tournament up to date
+	$effect(() => {
+		if (playing || !tournamentIds) return;
+		void tournamentIds;
+		loadChoices();
+		let timer: ReturnType<typeof setTimeout>;
+		const off = live.on((msg) => {
+			if (msg.type !== 'match') return;
+			clearTimeout(timer);
+			timer = setTimeout(loadChoices, 300);
+		}, loadChoices);
+		return () => {
+			clearTimeout(timer);
+			off();
+		};
+	});
+	// A picked game that is gone (started elsewhere) falls back to the suggestion
+	$effect(() => {
+		if (pickedId !== null && !choices.some((x) => x.id === pickedId)) pickedId = null;
+	});
 	// Who breaks the next match: what the match says (team matches alternate by round), else home
-	const nextMatch = $derived(table?.queue?.[0] ?? null);
 	let breakerFor = 0;
 	$effect(() => {
 		if (nextMatch && nextMatch.id !== breakerFor) {
@@ -130,20 +196,20 @@
 			document.removeEventListener('webkitfullscreenchange', sync);
 		};
 	});
-	function enterFullscreen() {
-		if (!canFullscreen || fullscreen) return;
+	// Only on the scorer's request (the button): never on its own
+	function toggleFullscreen() {
+		if (fullscreen) {
+			if (fsDoc.exitFullscreen) fsDoc.exitFullscreen().catch(() => {});
+			else fsDoc.webkitExitFullscreen?.();
+			return;
+		}
 		const el = document.documentElement as FsEl;
 		try {
 			if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
 			else el.webkitRequestFullscreen?.();
 		} catch {
-			/* not allowed here; the button stays */
+			/* not allowed here */
 		}
-	}
-	function toggleFullscreen() {
-		if (!fullscreen) return enterFullscreen();
-		if (fsDoc.exitFullscreen) fsDoc.exitFullscreen().catch(() => {});
-		else fsDoc.webkitExitFullscreen?.();
 	}
 
 	async function act(path: string, body?: unknown) {
@@ -219,7 +285,7 @@
 	const backToLast = (match: Match) =>
 		confirm(t('score.confirmBackToLast', { home: match.home.name, away: match.away.name })) && act(`/matches/${match.id}/undo`);
 	const concede = (winner: Side) => confirm(t('score.confirmConcede', { name: m![winner].name })) && act(`/matches/${m!.id}/finish`, { winner_side: winner });
-	const start = (next: Match) => (enterFullscreen(), act(`/matches/${next.id}/start`, { pool_table_id: tableId, breaking_side: breaker }));
+	const start = (next: Match) => act(`/matches/${next.id}/start`, { pool_table_id: tableId, breaking_side: breaker });
 	const SIDES = ['home', 'away'] as const;
 	const SIDE_COLOR: Record<Side, string> = { home: '#1e5aa8', away: '#b0302a' };
 	const colorOf = (_match: Match, side: Side) => SIDE_COLOR[side];
@@ -241,57 +307,58 @@
 
 {#snippet players(match: Match, side: Side, size: 'lg' | 'sm')}
 	{#if match[side].players.length}
-		<div class="flex flex-col gap-2 {size === 'lg' ? 'items-center' : ''}">
+		<div class="pl-list flex max-w-full min-w-0 flex-col gap-2 {size === 'lg' ? 'items-center' : ''}">
 			{#each match[side].players as p (p.id)}
-				<div class="flex items-center gap-3 {size === 'lg' ? 'flex-col sm:flex-row' : ''}">
+				<div class="pl-item flex max-w-full min-w-0 items-center gap-2 sm:gap-3 {size === 'lg' ? 'flex-col sm:flex-row' : ''}">
 					{#if p.photo_url}
 						<img src={photoUrl(p.photo_url)} alt="" loading="lazy"
-							class="shrink-0 rounded-full object-cover {size === 'lg' ? 'h-14 w-14 ring-4 ring-white/10' : 'h-9 w-9 ring-2 ring-white/10'}"
+							class="pl-photo shrink-0 rounded-full object-cover {size === 'lg' ? 'h-11 w-11 ring-2 ring-white/10 sm:h-14 sm:w-14 sm:ring-4' : 'h-9 w-9 ring-2 ring-white/10'}"
 							style:background={colorOf(match, side)} />
 					{:else}
-						<span class="grid shrink-0 place-items-center rounded-full font-black text-white
-							{size === 'lg' ? 'h-14 w-14 text-xl ring-4 ring-white/10' : 'h-9 w-9 text-sm ring-2 ring-white/10'}"
+						<span class="pl-photo grid shrink-0 place-items-center rounded-full font-black text-white
+							{size === 'lg' ? 'h-11 w-11 text-base ring-2 ring-white/10 sm:h-14 sm:w-14 sm:text-xl sm:ring-4' : 'h-9 w-9 text-sm ring-2 ring-white/10'}"
 							style:background={colorOf(match, side)}>
 							{initials(p.display_name)}
 						</span>
 					{/if}
-					<span class="min-w-0 {size === 'lg' ? 'text-center sm:text-left' : ''}">
-						<span class="block truncate {size === 'lg' ? 'font-display text-3xl font-extrabold sm:text-4xl' : 'font-semibold'}">{p.display_name}</span>
+					<span class="pl-text max-w-full min-w-0 {size === 'lg' ? 'text-center sm:text-left' : ''}">
+						<span class="block truncate {size === 'lg' ? 'font-display text-xl font-extrabold sm:text-3xl lg:text-4xl' : 'font-semibold'}">{p.display_name}</span>
 						{#if p.name !== p.display_name}
-							<span class="block truncate {size === 'lg' ? 'text-base opacity-75' : 'text-xs text-white/60'}">{p.name}</span>
+							<span class="pl-sub block truncate {size === 'lg' ? 'text-sm opacity-75 sm:text-base' : 'text-xs text-white/60'}">{p.name}</span>
 						{/if}
 					</span>
 				</div>
 			{/each}
 		</div>
 	{:else}
-		<span class="font-bold {size === 'lg' ? 'text-3xl' : ''}">{match[side].name}</span>
+		<span class="block max-w-full truncate font-bold {size === 'lg' ? 'text-xl sm:text-3xl' : ''}">{match[side].name}</span>
 	{/if}
 {/snippet}
 
 <div class="surface-dark safe flex min-h-dvh flex-col text-white select-none">
 <div class="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col">
 	<!-- Header, like the other pages -->
-	<header class="flex flex-wrap gap-x-4 gap-y-3 {playing ? 'mb-3 items-center' : 'mb-6 items-end'}">
+	<header class="flex flex-wrap gap-x-3 gap-y-2 sm:gap-x-4 {playing ? 'mb-3 items-center' : 'mb-4 items-end sm:mb-6'}">
 		<a href="/dashboard" class="{playing ? '' : 'mb-1'} grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70 ring-1 ring-white/15 transition hover:text-gold-300 hover:ring-gold-300/40" aria-label={t('common.back')}>←</a>
-		<div class="min-w-0">
+		<div class="min-w-0 flex-1 lg:flex-none">
 			{#if !playing}<p class="eyebrow mb-1 text-gold-300!">{t('score.eyebrow')}</p>{/if}
-			<div class="flex items-center gap-3">
-				<h1 class="{playing ? 'truncate font-display text-2xl font-extrabold' : 'page-title'} text-white!">{table?.name ?? '…'}</h1>
-				<span class="badge {live.connected ? (playing ? 'badge-live' : 'bg-white/10 text-white/80') : 'bg-red-500/20 text-red-300'}">
+			<div class="flex min-w-0 items-center gap-2 sm:gap-3">
+				<h1 class="{playing ? 'font-display text-xl font-extrabold sm:text-2xl' : 'page-title'} min-w-0 truncate text-white!">{table?.name ?? '…'}</h1>
+				<span class="badge shrink-0 {live.connected ? (playing ? 'badge-live' : 'bg-white/10 text-white/80') : 'bg-red-500/20 text-red-300'}">
 					{#if !playing || !live.connected}<span class="h-2 w-2 rounded-full {live.connected ? 'bg-gold-300' : 'bg-red-500'}"></span>{/if}
 					{live.connected ? (playing ? t('common.live') : t('score.online')) : t('score.offline')}
 				</span>
 			</div>
 		</div>
-		<span class="ml-auto flex items-center gap-3 {playing ? '' : 'mb-1'}">
-			{#if m && playing}
-				<span class="flex flex-wrap justify-end gap-1.5">
-					{#each [metaOf(m), raceLabel(m)] as chip (chip)}
-						<span class="badge text-white/70 ring-1 ring-white/15">{chip}</span>
-					{/each}
-				</span>
-			{/if}
+		{#if m && playing}
+			<!-- What is played: a line of its own on phones and tablets, beside the buttons on a wide screen -->
+			<span class="order-last flex min-w-0 basis-full flex-wrap gap-1.5 lg:order-none lg:ml-auto lg:basis-auto lg:justify-end">
+				{#each [metaOf(m), raceLabel(m)] as chip (chip)}
+					<span class="badge max-w-full truncate text-white/70 ring-1 ring-white/15">{chip}</span>
+				{/each}
+			</span>
+		{/if}
+		<span class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3 {playing ? 'lg:ml-0' : 'mb-1'}">
 			{#if playing}
 				<button class="grid h-10 w-10 shrink-0 place-items-center rounded-full ring-1 transition hover:text-gold-300 hover:ring-gold-300/40 {shotClock ? 'text-gold-300 ring-gold-300/40' : 'text-white/70 ring-white/15'}"
 					onclick={() => setShotClock(!shotClock)} aria-pressed={shotClock}
@@ -352,46 +419,46 @@
 		{/if}
 
 		<!-- Scoring panels -->
-		<div class="grid min-h-[45vh] flex-1 grid-cols-2 gap-4">
+		<div class="panels grid min-h-[45vh] flex-1 grid-cols-2 gap-3 sm:gap-4">
 			{#each SIDES as side (side)}
 				{@const breaks = m.breaking_side === side}
 				<button
-					class="panel relative flex h-full flex-col items-center justify-between overflow-hidden rounded-2xl p-5 transition active:scale-[0.98] disabled:opacity-40"
+					class="panel relative flex h-full min-w-0 flex-col items-center justify-between gap-2 overflow-hidden rounded-2xl p-3 transition active:scale-[0.98] disabled:opacity-40 sm:p-5"
 					style:--c={colorOf(m, side)}
 					{disabled}
 					onclick={() => score(side, pointsMode ? points : 1)}>
 					<!-- Soft light of the side's colour from the top -->
 					<span class="glow pointer-events-none absolute inset-x-0 top-0 h-2/3"></span>
 
-					<span class="relative flex w-full items-center justify-between font-condensed text-sm font-bold tracking-[0.18em] uppercase">
+					<span class="p-label relative flex w-full min-w-0 items-center justify-between gap-2 font-condensed text-xs font-bold tracking-[0.18em] uppercase sm:text-sm">
 						<span class="truncate" style:color="color-mix(in oklab, var(--c) 45%, white)">{teamOf(m, side) ?? t(`side.${side}`)}</span>
 						{#if breaks}
-							<span class="flex items-center gap-1.5 rounded-full bg-gold-300/15 px-2.5 py-1 font-sans text-xs tracking-normal text-gold-300 normal-case ring-1 ring-gold-300/40">
+							<span class="flex shrink-0 items-center gap-1.5 rounded-full bg-gold-300/15 px-2.5 py-1 font-sans text-xs tracking-normal text-gold-300 normal-case ring-1 ring-gold-300/40">
 								<span class="h-2 w-2 rounded-full bg-gold-300"></span>{t('score.breaks')}
 							</span>
 						{/if}
 					</span>
 
-					<span class="relative">{@render players(m, side, 'lg')}</span>
+					<span class="p-players relative max-w-full min-w-0">{@render players(m, side, 'lg')}</span>
 
-					<span class="relative score-num font-display leading-none font-extrabold tabular-nums">{m[side].score}</span>
+					<span class="p-score relative score-num font-display leading-none font-extrabold tabular-nums">{m[side].score}</span>
 
 					{#if framesMode}
-						<span class="relative flex items-baseline gap-2 rounded-xl bg-white/5 px-4 py-1.5 ring-1 ring-white/10">
+						<span class="p-frame relative flex items-baseline gap-2 rounded-xl bg-white/5 px-3 py-1 ring-1 ring-white/10 sm:px-4 sm:py-1.5">
 							<span class="font-condensed text-xs font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.framePoints')}</span>
-							<span class="font-display text-4xl font-extrabold tabular-nums">{m[side].frame_points}</span>
+							<span class="font-display text-2xl font-extrabold tabular-nums sm:text-4xl">{m[side].frame_points}</span>
 						</span>
 					{/if}
 
-					<span class="relative flex w-full flex-col items-center gap-2">
+					<span class="p-foot relative flex w-full flex-col items-center gap-2">
 						{#if !pointsMode && m.target > 1 && m.target <= 21}
 							<span class="flex flex-wrap justify-center gap-1.5">
 								{#each Array(m.target) as _, i (i)}
-									<span class="h-2.5 w-2.5 rounded-full {i < m[side].score ? '' : 'bg-white/15'}" style:background={i < m[side].score ? 'var(--c)' : null}></span>
+									<span class="h-2 w-2 rounded-full sm:h-2.5 sm:w-2.5 {i < m[side].score ? '' : 'bg-white/15'}" style:background={i < m[side].score ? 'var(--c)' : null}></span>
 								{/each}
 							</span>
 						{/if}
-						<span class="rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-white/60 ring-1 ring-white/10">
+						<span class="p-hint max-w-full truncate rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-white/60 ring-1 ring-white/10">
 							{pointsMode ? t('score.tapPoints', { points: `${points > 0 ? '+' : ''}${points}` }) : m.target === 1 ? t('score.tapGame') : framesMode ? t('score.tapFrame') : t('score.tapRack')}
 						</span>
 					</span>
@@ -410,10 +477,10 @@
 		{/if}
 
 		{#if pointsMode}
-			<div class="card-dark mt-3 flex flex-wrap items-center justify-center gap-2 p-2">
-				<span class="px-2 font-condensed text-sm font-bold tracking-[0.16em] text-white/70 uppercase">{t('score.perTap')}</span>
+			<div class="card-dark mt-3 flex flex-wrap items-center justify-center gap-1.5 p-2 sm:gap-2">
+				<span class="basis-full px-2 text-center font-condensed text-sm font-bold tracking-[0.16em] text-white/70 uppercase sm:basis-auto">{t('score.perTap')}</span>
 				{#each [1, 2, 5, 10, 14, -1, -2, -15] as p (p)}
-					<button class="min-w-12 rounded-full px-3.5 py-2 font-bold tabular-nums transition
+					<button class="min-w-11 rounded-full px-3 py-2 font-bold tabular-nums transition sm:min-w-12 sm:px-3.5
 						{points === p ? 'bg-gold-300 text-black' : p < 0 ? 'bg-red-500/15 text-red-300' : 'bg-white/10'}"
 						onclick={() => (points = p)}>
 						{p > 0 ? `+${p}` : p}
@@ -430,9 +497,9 @@
 						<span class="max-w-full truncate font-condensed text-sm font-bold tracking-[0.16em] uppercase" style:color="color-mix(in oklab, {colorOf(m, side)} 45%, white)">
 							{t('score.addFramePoints', { name: m[side].name })}
 						</span>
-						<div class="flex flex-wrap justify-center gap-2">
+						<div class="flex flex-wrap justify-center gap-1.5 sm:gap-2">
 							{#each BALLS as ball (ball.points)}
-								<button class="grid h-12 w-12 place-items-center rounded-full font-display text-lg font-extrabold tabular-nums ring-2 ring-white/20 transition active:scale-95 disabled:opacity-40
+								<button class="grid h-10 w-10 place-items-center rounded-full font-display text-base font-extrabold sm:h-12 sm:w-12 sm:text-lg tabular-nums ring-2 ring-white/20 transition active:scale-95 disabled:opacity-40
 									{ball.points === 2 || ball.points === 6 ? 'text-black' : 'text-white'}"
 									style:background={ball.color} {disabled}
 									onclick={() => addFramePoints(side, ball.points)}>
@@ -449,21 +516,22 @@
 		{@const canUndo = pointsMode || m.home.score + m.away.score + m.home.frame_points + m.away.frame_points > 0}
 		{@const canConcede = pointsMode || m.target > 1}
 		{#if canUndo || canConcede || canSubLive}
+			<!-- Phones: undo on a row of its own, the two "wins" side by side; one line from sm up -->
 			<div class="mt-3 flex flex-wrap items-center justify-center gap-2">
 				{#if canUndo}
-					<button class="btn btn-ghost-dark py-3.5" {disabled} onclick={undo}>
+					<button class="btn btn-ghost-dark basis-full justify-center py-3.5 sm:basis-auto" {disabled} onclick={undo}>
 						{t('score.undo')}
 					</button>
 				{/if}
 				{#if canConcede}
 					{#each SIDES as side (side)}
-						<button class="btn btn-ghost-dark py-3.5" {disabled} onclick={() => concede(side)}>
-							{@render trophy('h-4 w-4')}{t('score.wins', { name: m[side].name })}
+						<button class="btn btn-ghost-dark min-w-0 flex-1 justify-center py-3.5 sm:flex-none" {disabled} onclick={() => concede(side)}>
+							{@render trophy('h-4 w-4 shrink-0')}<span class="truncate">{t('score.wins', { name: m[side].name })}</span>
 						</button>
 					{/each}
 				{/if}
 				{#if canSubLive}
-					<button class="btn btn-ghost-dark py-3.5" {disabled} onclick={() => (liveSubs = true)}>
+					<button class="btn btn-ghost-dark basis-full justify-center py-3.5 sm:basis-auto" {disabled} onclick={() => (liveSubs = true)}>
 						⇄ {t('score.subsTitle')}
 					</button>
 				{/if}
@@ -473,7 +541,7 @@
 		{@const next = nextMatch}
 		{#if last}
 			<!-- Ended by mistake? Go back to it -->
-			<div class="card-dark mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+			<div class="card-dark mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
 				<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.lastGame')}</span>
 				<span class="flex min-w-0 flex-1 items-center gap-2">
 					{#each SIDES as side, j (side)}
@@ -489,27 +557,34 @@
 		{#if next}
 			{@const tm = next.team_match}
 			<!-- Next game: the main thing between games -->
-			<section class="card-dark hero flex flex-1 flex-col p-5 sm:p-8">
-				<div class="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-					<div>
-						<p class="font-condensed text-sm font-bold tracking-[0.18em] text-gold-300 uppercase">{t('score.nextGame')}</p>
-						<p class="mt-0.5 text-sm text-white/60">{metaOf(next)} · {raceLabel(next)}</p>
+			<section class="card-dark hero flex flex-1 flex-col p-4 sm:p-8">
+				<div class="mb-2 flex sm:mb-6 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+					<div class="min-w-0">
+						<p class="font-condensed text-sm font-bold tracking-[0.18em] text-gold-300 uppercase">
+							{t('score.nextGame')}
+							{#if choices.length > 1}
+								<span class="ml-1 font-sans text-xs font-semibold tracking-normal text-white/50 normal-case">
+									· {next.id === suggested?.id ? t('score.pickSuggested') : t('score.pickChosen')}
+								</span>
+							{/if}
+						</p>
+						<p class="mt-0.5 text-sm text-white/60">{metaOf(next)} · {raceLabel(next)}{next.pool_table_id !== tableId ? ` · ${whereOf(next)}` : ''}</p>
 					</div>
 					{#if tm}
-						<div class="flex items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 text-sm ring-1 ring-white/10">
+						<div class="flex max-w-full min-w-0 items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 text-sm ring-1 ring-white/10">
 							<span class="h-2 w-2 rounded-full" style:background={colorOf(next, 'home')}></span>
 							<span class="max-w-32 truncate font-semibold">{tm.home.name}</span>
 							<span class="font-display font-extrabold tabular-nums">{tm.home.score} – {tm.away.score}</span>
 							<span class="max-w-32 truncate font-semibold">{tm.away.name}</span>
 							<span class="h-2 w-2 rounded-full" style:background={colorOf(next, 'away')}></span>
-							{#if tm.target}<span class="text-white/50">· {t('common.raceToLower', { n: tm.target })}</span>{/if}
+							{#if tm.target}<span class="hidden shrink-0 text-white/50 sm:inline">· {t('common.raceToLower', { n: tm.target })}</span>{/if}
 						</div>
 					{/if}
 				</div>
 
-				<div class="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-4 py-4 sm:gap-8">
+				<div class="grid flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 py-4 sm:gap-8">
 					{#each SIDES as side, j (side)}
-						{#if j === 1}<span class="font-condensed text-lg font-extrabold text-white/40 uppercase">{t('common.vs')}</span>{/if}
+						{#if j === 1}<span class="font-condensed text-base font-extrabold text-white/40 uppercase sm:text-lg">{t('common.vs')}</span>{/if}
 						<div class="flex min-w-0 flex-col items-center gap-3 text-center">
 							{#if teamOf(next, side)}
 								<span class="max-w-full truncate font-condensed text-sm font-bold tracking-[0.16em] text-white/60 uppercase">{teamOf(next, side)}</span>
@@ -519,14 +594,14 @@
 					{/each}
 				</div>
 
-				<div class="mt-4 flex flex-col items-center gap-4 border-t border-white/10 pt-6">
-					<div class="flex flex-wrap items-center justify-center gap-3">
+				<div class="mt-2 flex flex-col items-center gap-4 border-t border-white/10 pt-4 sm:mt-4 sm:pt-6">
+					<div class="flex w-full flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
 						<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.whoBreaks')}</span>
-						<div class="flex rounded-full bg-white/5 p-1 ring-1 ring-white/10">
+						<div class="flex w-full max-w-sm min-w-0 rounded-full bg-white/5 p-1 ring-1 ring-white/10 sm:w-auto sm:max-w-md">
 							{#each SIDES as side (side)}
-								<button class="flex items-center gap-2 rounded-full px-5 py-2 font-semibold transition {breaker === side ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white/80'}"
+								<button class="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 py-2.5 font-semibold transition sm:px-5 sm:py-2 {breaker === side ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white/80'}"
 									onclick={() => (breaker = side)}>
-									<span class="h-2 w-2 rounded-full" style:background={colorOf(next, side)}></span>{next[side].name}
+									<span class="h-2 w-2 shrink-0 rounded-full" style:background={colorOf(next, side)}></span><span class="truncate">{next[side].name}</span>
 								</button>
 							{/each}
 						</div>
@@ -534,13 +609,24 @@
 					<button class="btn btn-primary w-full max-w-sm justify-center py-4 text-lg" {disabled} onclick={() => start(next)}>
 						<span class="btn-icon">▶</span>{t('score.start')}
 					</button>
+					{#if blockedReason(next)}<p class="text-center text-sm text-white/60">{blockedReason(next)}</p>{/if}
+					{#if choices.length > 1}
+						<div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+							<button class="text-sm font-semibold text-white/70 hover:text-gold-300 hover:underline" onclick={() => (showPicker = true)}>
+								{t('score.pickOther', { n: choices.length })}
+							</button>
+							{#if suggested && next.id !== suggested.id}
+								<button class="text-sm font-semibold text-white/50 hover:text-gold-300 hover:underline" onclick={() => (pickedId = null)}>{t('score.pickBack')}</button>
+							{/if}
+						</div>
+					{/if}
 					{#if subsKey && !showSubs}
 						<button class="text-sm font-semibold text-gold-300 hover:underline" onclick={openSubs}>{t('score.subsPending')}</button>
 					{/if}
 				</div>
 			</section>
 		{:else}
-			<div class="flex flex-1 flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-white/10 p-10 text-center text-white/70">
+			<div class="flex flex-1 flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-white/10 p-6 text-center text-white/70 sm:p-10">
 				<p>{t('score.noQueue')}</p>
 				<a class="btn btn-gold" href="/matches/new">{t('score.newMatch')}</a>
 			</div>
@@ -604,6 +690,37 @@
 	</div>
 {/if}
 
+{#if showPicker && !playing}
+	<!-- Any game of the tournament may be played next: the queue is only a suggestion -->
+	<div class="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t('score.pickTitle')}
+		tabindex="-1" onclick={(e) => e.target === e.currentTarget && (showPicker = false)} onkeydown={(e) => e.key === 'Escape' && (showPicker = false)}>
+		<div class="card-dark w-full max-w-2xl bg-neutral-950! p-5 text-white sm:p-6">
+			<h2 class="mb-1 font-condensed! text-[15px] font-bold! tracking-[0.16em]! text-gold-300 uppercase">{t('score.pickTitle')}</h2>
+			<p class="mb-4 text-sm text-white/60">{t('score.pickHint')}</p>
+			<ul class="space-y-2">
+				{#each choices as game (game.id)}
+					{@const reason = blockedReason(game)}
+					{@const current = game.id === nextMatch?.id}
+					<li>
+						<button class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-50 {current ? 'bg-white/10 ring-gold-300/40' : 'bg-white/[0.03] ring-white/10 hover:bg-white/[0.07]'}"
+							disabled={!!reason} onclick={() => ((pickedId = game.id === suggested?.id ? null : game.id), (showPicker = false))}>
+							<span class="min-w-0 flex-1">
+								<span class="block truncate font-semibold">{game.home.name} <span class="text-white/40">{t('common.vs')}</span> {game.away.name}</span>
+								<span class="block truncate text-xs text-white/50"><span class="sm:hidden">{whereOf(game)} · </span>{metaOf(game)}{reason ? ` · ${reason}` : ''}</span>
+							</span>
+							<span class="hidden shrink-0 text-xs text-white/50 sm:inline">{whereOf(game)}</span>
+							{#if game.id === suggested?.id}<span class="badge shrink-0 bg-white/10 text-white/70">{t('score.pickSuggested')}</span>{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
+			<div class="mt-5 flex justify-center">
+				<button class="btn btn-ghost-dark" onclick={() => (showPicker = false)}>{t('public.close')}</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
 {#if showQr && qrUrl && qrMatch}
 	<!-- Tap anywhere to close -->
 	<div class="fixed inset-0 z-50 grid place-items-center bg-black/85 p-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t('public.scan')}
@@ -652,7 +769,49 @@
 	}
 	/* The score follows the screen: big on a tablet, still fits in landscape */
 	.score-num {
-		font-size: clamp(5rem, min(24vh, 18vw), 16rem);
+		font-size: clamp(4rem, min(24vh, 18vw), 16rem);
+	}
+
+	/* Phone held upright: the two sides one above the other, each a wide row
+	   (side and players on the left, the score big on the right) */
+	@media (max-width: 639px) and (orientation: portrait) {
+		.panels {
+			grid-template-columns: minmax(0, 1fr);
+			grid-auto-rows: minmax(0, 1fr);
+		}
+		.panel {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			grid-template-rows: auto 1fr auto auto;
+			grid-template-areas:
+				'label label'
+				'players score'
+				'frame score'
+				'foot foot';
+			align-items: center;
+			column-gap: 0.75rem;
+			text-align: left;
+		}
+		.p-label { grid-area: label; }
+		.p-players { grid-area: players; justify-self: start; }
+		.p-score { grid-area: score; justify-self: end; font-size: clamp(4.5rem, min(16vh, 28vw), 9rem); }
+		.p-frame { grid-area: frame; justify-self: start; }
+		.p-foot { grid-area: foot; }
+		.panel .pl-list { align-items: flex-start; }
+		.panel .pl-item { flex-direction: row; }
+		.panel .pl-text { text-align: left; }
+	}
+
+	/* Phone lying down (short screen): everything tighter so the panels fit without scrolling */
+	@media (max-height: 520px) and (orientation: landscape) {
+		.panels { min-height: 0; }
+		.panel { padding: 0.75rem; gap: 0.25rem; }
+		.panel .pl-list { gap: 0.25rem; }
+		.panel .pl-item { flex-direction: row; }
+		.panel .pl-text { text-align: left; }
+		.panel .pl-photo { width: 2.25rem; height: 2.25rem; font-size: 0.875rem; }
+		.panel .pl-sub, .p-hint { display: none; }
+		.score-num { font-size: clamp(3.5rem, 26vh, 8rem); }
 	}
 	.glow {
 		background: radial-gradient(70% 60% at 50% 0%, color-mix(in oklab, var(--c) 28%, transparent), transparent);

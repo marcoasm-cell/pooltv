@@ -8,7 +8,8 @@ class Api::MatchesController < ApplicationController
     matches = current_account.matches.includes(:game_type, match_players: :player, fixture: :tournament)
     matches = matches.where(status: params[:status].split(",")) if params[:status].present?
     matches = matches.where(pool_table_id: params[:pool_table_id]) if params.key?(:pool_table_id)
-    matches = matches.where(fixture_id: Fixture.where(tournament_id: params[:tournament_id]).select(:id)) if params[:tournament_id].present?
+    # One tournament or several (tournament_id=1,2)
+    matches = matches.where(fixture_id: Fixture.where(tournament_id: params[:tournament_id].to_s.split(",")).select(:id)) if params[:tournament_id].present?
     render json: matches.order(:queue_position, :id).limit(500).map { |m| MatchSerializer.call(m) }
   end
 

@@ -1,4 +1,4 @@
-<!-- Logo: the gold Pool TV badge (static/logo.png) -->
+<!-- Logo: the Pool TV badge, a TV with an 8-ball and the name (static/logo.png, drawn from static/logo.svg) -->
 <script lang="ts">
 	let { size = 'md' }: { size?: 'md' | 'lg' } = $props();
 </script>
