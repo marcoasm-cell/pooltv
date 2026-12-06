@@ -1,5 +1,7 @@
 class GameType < ApplicationRecord
-  SCORING_MODES = %w[racks points].freeze
+  # racks: a tap wins a rack; points: taps add points up to the target;
+  # frames (snooker): a tap wins a frame, the frame points are scored apart
+  SCORING_MODES = %w[racks points frames].freeze
   BREAK_RULES = %w[alternate winner loser].freeze
 
   # Seeded for every account (account_id nil)
@@ -11,7 +13,9 @@ class GameType < ApplicationRecord
     { key: "blackball", name: "Blackball", scoring_mode: "racks", default_target: 5, break_rule: "alternate" },
     { key: "straight_pool", name: "Straight Pool (14.1)", scoring_mode: "points", default_target: 100, break_rule: "alternate" },
     { key: "one_pocket", name: "One-Pocket", scoring_mode: "racks", default_target: 3, break_rule: "loser" },
-    { key: "bank_pool", name: "Bank Pool", scoring_mode: "racks", default_target: 3, break_rule: "loser" }
+    { key: "bank_pool", name: "Bank Pool", scoring_mode: "racks", default_target: 3, break_rule: "loser" },
+    # Score: frames won; the points of the frame in play are kept apart
+    { key: "snooker", name: "Snooker", scoring_mode: "frames", default_target: 3, break_rule: "alternate" }
   ].freeze
 
   belongs_to :account, optional: true
@@ -28,6 +32,10 @@ class GameType < ApplicationRecord
 
   def points?
     scoring_mode == "points"
+  end
+
+  def frames?
+    scoring_mode == "frames"
   end
 
   def self.seed_built_in!

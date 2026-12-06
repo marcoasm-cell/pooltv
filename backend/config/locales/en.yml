@@ -69,6 +69,7 @@ en:
     another_table: "another table"
     match_not_live: "Match is not live"
     zero_points: "Points cannot be 0"
+    no_frame_points: "This game has no frame points"
     nothing_to_undo: "Nothing to undo"
     invalid_result: "A result needs two different whole numbers, not negative"
     tournament_started: "Tournament already started"

@@ -24,6 +24,8 @@
 	const meta = $derived(matchCaption(match, tableName));
 	// Only the team bar: no player names nor game score
 	const hidden = $derived(playersHidden(match));
+	// Snooker: the points of the frame in play, while it is played
+	const framePoints = $derived(match.game_type.scoring_mode === 'frames' && match.status === 'live');
 </script>
 
 <div class="board" in:fly={{ y: 60, duration: 450 }} out:fade={{ duration: 300 }}>
@@ -46,6 +48,7 @@
 			<div class="name home" class:winner={match.winner_side === 'home'}>
 				{#if match.status === 'live'}<span class="break" class:on={match.breaking_side === 'home'}></span>{/if}
 				<span class="txt">{match.home.name}</span>
+				{#if framePoints}<span class="frame-pts">{match.home.frame_points}</span>{/if}
 			</div>
 			{#key match.home.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{match.home.score}</div>{/key}
 			<div class="race">
@@ -54,6 +57,7 @@
 			</div>
 			{#key match.away.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{match.away.score}</div>{/key}
 			<div class="name away" class:winner={match.winner_side === 'away'}>
+				{#if framePoints}<span class="frame-pts">{match.away.frame_points}</span>{/if}
 				<span class="txt">{match.away.name}</span>
 				{#if match.status === 'live'}<span class="break" class:on={match.breaking_side === 'away'}></span>{/if}
 			</div>
@@ -156,6 +160,16 @@
 	}
 	.name.winner {
 		color: var(--accent, #f8c045);
+	}
+	/* Snooker: points of the frame in play, by the frames score */
+	.frame-pts {
+		flex-shrink: 0;
+		padding: 2px 12px;
+		border-radius: 8px;
+		background: rgb(255 255 255 / 0.14);
+		font-family: 'Manrope', 'Inter', sans-serif;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
 	}
 	.score {
 		display: grid;

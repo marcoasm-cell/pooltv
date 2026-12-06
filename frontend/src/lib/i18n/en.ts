@@ -399,6 +399,7 @@ const en: Record<Key, string> = {
 
 	'scoring.racks': 'Racks',
 	'scoring.points': 'Points',
+	'scoring.frames': 'Frames + points',
 	'break.alternate': 'Alternate',
 	'break.winner': 'Winner breaks',
 	'break.loser': 'Loser breaks',
@@ -464,6 +465,9 @@ const en: Record<Key, string> = {
 	'score.tapPoints': 'Tap · {points}',
 	'score.tapGame': 'Tap · won the game',
 	'score.tapRack': 'Tap · rack won',
+	'score.tapFrame': 'Tap · frame won',
+	'score.framePoints': 'Frame points',
+	'score.addFramePoints': 'Points to {name}',
 	'score.perTap': 'Per tap',
 	'score.undo': '↶ Undo',
 	'score.wins': '{name} wins',

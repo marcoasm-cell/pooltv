@@ -31,7 +31,7 @@ export function tableView(table: PoolTable | null, config: OverlayConfig, now: n
 }
 
 export function raceLabel(m: Match) {
-	if (m.team_match && m.target === 1 && m.game_type.scoring_mode === 'racks') return t('common.singleGame');
+	if (m.team_match && m.target === 1 && m.game_type.scoring_mode !== 'points') return t('common.singleGame');
 	return m.game_type.scoring_mode === 'points' ? t('common.toPoints', { n: m.target }) : t('common.raceTo', { n: m.target });
 }
 

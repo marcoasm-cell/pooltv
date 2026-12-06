@@ -36,6 +36,18 @@
 	const playing = $derived(m?.status === 'live');
 	const disabled = $derived(busy || !live.connected);
 	const pointsMode = $derived(m?.game_type.scoring_mode === 'points');
+	// Snooker: a tap on a side wins the frame; the frame points go in apart
+	const framesMode = $derived(m?.game_type.scoring_mode === 'frames');
+	// Snooker ball values, with their colours
+	const BALLS = [
+		{ points: 1, color: '#c8102e' },
+		{ points: 2, color: '#f2c200' },
+		{ points: 3, color: '#1f8a3b' },
+		{ points: 4, color: '#7a4a21' },
+		{ points: 5, color: '#1e5aa8' },
+		{ points: 6, color: '#f28cb1' },
+		{ points: 7, color: '#111111' }
+	];
 
 	// QR code to the public page of what is played here (its tournament's, if it has one),
 	// shown big so people around the table can scan the tablet
@@ -200,6 +212,7 @@
 	}
 
 	const score = (side: Side, pts = 1) => act(`/matches/${m!.id}/score`, { side, points: pts });
+	const addFramePoints = (side: Side, pts: number) => act(`/matches/${m!.id}/score`, { side, points: pts, frame: true });
 	const undo = () => act(`/matches/${m!.id}/undo`);
 	// The game just played, still on the table: undoing its last rack reopens it
 	const last = $derived(m?.status === 'finished' ? m : null);
@@ -363,6 +376,13 @@
 
 					<span class="relative score-num font-display leading-none font-extrabold tabular-nums">{m[side].score}</span>
 
+					{#if framesMode}
+						<span class="relative flex items-baseline gap-2 rounded-xl bg-white/5 px-4 py-1.5 ring-1 ring-white/10">
+							<span class="font-condensed text-xs font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.framePoints')}</span>
+							<span class="font-display text-4xl font-extrabold tabular-nums">{m[side].frame_points}</span>
+						</span>
+					{/if}
+
 					<span class="relative flex w-full flex-col items-center gap-2">
 						{#if !pointsMode && m.target > 1 && m.target <= 21}
 							<span class="flex flex-wrap justify-center gap-1.5">
@@ -372,7 +392,7 @@
 							</span>
 						{/if}
 						<span class="rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-white/60 ring-1 ring-white/10">
-							{pointsMode ? t('score.tapPoints', { points: `${points > 0 ? '+' : ''}${points}` }) : m.target === 1 ? t('score.tapGame') : t('score.tapRack')}
+							{pointsMode ? t('score.tapPoints', { points: `${points > 0 ? '+' : ''}${points}` }) : m.target === 1 ? t('score.tapGame') : framesMode ? t('score.tapFrame') : t('score.tapRack')}
 						</span>
 					</span>
 				</button>
@@ -382,7 +402,7 @@
 		{#if shotClock}
 			<!-- A score change ends the shot; a new rack gives back the extensions (points mode: once per game) -->
 			<ShotClock
-				shotKey="{m.id}:{m.home.score}:{m.away.score}"
+				shotKey="{m.id}:{m.home.score}:{m.away.score}:{m.home.frame_points}:{m.away.frame_points}"
 				rackKey={pointsMode ? String(m.id) : `${m.id}:${m.home.score + m.away.score}`}
 				names={{ home: m.home.name, away: m.away.name }}
 				colors={{ home: colorOf(m, 'home'), away: colorOf(m, 'away') }}
@@ -402,8 +422,31 @@
 			</div>
 		{/if}
 
+		{#if framesMode}
+			<!-- Snooker: points of the frame in play (a foul: the points go to the opponent) -->
+			<div class="mt-3 grid gap-3 sm:grid-cols-2">
+				{#each SIDES as side (side)}
+					<div class="card-dark flex flex-col items-center gap-2 p-3">
+						<span class="max-w-full truncate font-condensed text-sm font-bold tracking-[0.16em] uppercase" style:color="color-mix(in oklab, {colorOf(m, side)} 45%, white)">
+							{t('score.addFramePoints', { name: m[side].name })}
+						</span>
+						<div class="flex flex-wrap justify-center gap-2">
+							{#each BALLS as ball (ball.points)}
+								<button class="grid h-12 w-12 place-items-center rounded-full font-display text-lg font-extrabold tabular-nums ring-2 ring-white/20 transition active:scale-95 disabled:opacity-40
+									{ball.points === 2 || ball.points === 6 ? 'text-black' : 'text-white'}"
+									style:background={ball.color} {disabled}
+									onclick={() => addFramePoints(side, ball.points)}>
+									+{ball.points}
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/each}
+			</div>
+		{/if}
+
 		<!-- Undo only with something to undo; "X wins" only when a tap doesn't already end the game -->
-		{@const canUndo = pointsMode || m.home.score + m.away.score > 0}
+		{@const canUndo = pointsMode || m.home.score + m.away.score + m.home.frame_points + m.away.frame_points > 0}
 		{@const canConcede = pointsMode || m.target > 1}
 		{#if canUndo || canConcede || canSubLive}
 			<div class="mt-3 flex flex-wrap items-center justify-center gap-2">

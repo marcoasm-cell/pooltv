@@ -76,7 +76,8 @@ class Api::MatchesController < ApplicationController
 
   # { side: "home"|"away", points: n } (points only for points games)
   def score
-    @match.score!(params.require(:side), points: params[:points] || 1, user: current_user)
+    @match.score!(params.require(:side), points: params[:points] || 1, user: current_user,
+                  frame: ActiveModel::Type::Boolean.new.cast(params[:frame]) || false)
     render json: MatchSerializer.call(@match)
   end
 

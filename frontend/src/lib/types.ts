@@ -57,11 +57,14 @@ export interface FpbImportResult {
 	photos_queued: number;
 }
 
+export type ScoringMode = 'racks' | 'points' | 'frames';
+
 export interface GameType {
 	id: number;
 	key: string;
 	name: string;
-	scoring_mode: 'racks' | 'points';
+	/** frames (snooker): like racks, plus the points of the frame in play */
+	scoring_mode: ScoringMode;
 	default_target: number;
 	break_rule: 'alternate' | 'winner' | 'loser';
 	rules_url: string | null;
@@ -71,6 +74,8 @@ export interface GameType {
 export interface MatchSide {
 	name: string;
 	score: number;
+	/** Snooker: points of the frame in play (0 in other games) */
+	frame_points: number;
 	players: Player[];
 }
 
@@ -95,7 +100,7 @@ export interface Match {
 	finished_at: string | null;
 	pool_table_id: number | null;
 	queue_position: number | null;
-	game_type: { key: string; name: string; scoring_mode: 'racks' | 'points' };
+	game_type: { key: string; name: string; scoring_mode: ScoringMode };
 	home: MatchSide;
 	away: MatchSide;
 	fixture_id: number | null;

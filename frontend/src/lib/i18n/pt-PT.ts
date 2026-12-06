@@ -398,6 +398,7 @@ const ptPT = {
 
 	'scoring.racks': 'Jogos',
 	'scoring.points': 'Pontos',
+	'scoring.frames': 'Frames + pontos',
 	'break.alternate': 'Alternada',
 	'break.winner': 'Sai o vencedor',
 	'break.loser': 'Sai o vencido',
@@ -463,6 +464,9 @@ const ptPT = {
 	'score.tapPoints': 'Toque · {points}',
 	'score.tapGame': 'Toque · ganhou a partida',
 	'score.tapRack': 'Toque · ganhou o jogo',
+	'score.tapFrame': 'Toque · ganhou o frame',
+	'score.framePoints': 'Pontos do frame',
+	'score.addFramePoints': 'Pontos para {name}',
 	'score.perTap': 'Por toque',
 	'score.undo': '↶ Desfazer',
 	'score.wins': '{name} ganha',

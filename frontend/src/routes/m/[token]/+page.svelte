@@ -44,7 +44,7 @@
 	const SIDES = ['home', 'away'] as const;
 	const table = $derived(tables.find((x) => x.id === match?.pool_table_id)?.name);
 	const caption = $derived(match ? matchCaption(match) : '');
-	const dots = $derived(!!match && match.game_type.scoring_mode === 'racks' && match.target > 1 && match.target <= 21);
+	const dots = $derived(!!match && match.game_type.scoring_mode !== 'points' && match.target > 1 && match.target <= 21);
 	const lost = (m: Match, side: Side) => !!m.winner_side && m.winner_side !== side;
 </script>
 

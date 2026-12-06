@@ -45,6 +45,36 @@ class MatchTest < ActiveSupport::TestCase
     assert m.finished?
   end
 
+  test "snooker adds frame points apart and a frame won starts the next from zero" do
+    m = quick_match(key: "snooker", target: 2)
+    m.start!(table: table, breaking_side: "home")
+    m.score!("home", points: 7, frame: true)
+    m.score!("away", points: 4, frame: true)
+    assert_equal [ 0, 0 ], [ m.home_score, m.away_score ]
+    assert_equal [ 7, 4 ], [ m.home_frame_points, m.away_frame_points ]
+
+    m.score!("home", points: 5) # a frame is one, whatever the points
+    assert_equal [ 1, 0 ], [ m.home_score, m.away_score ]
+    assert_equal [ 0, 0 ], [ m.home_frame_points, m.away_frame_points ]
+
+    m.undo! # the frame again, with its points
+    assert_equal [ 0, 0 ], [ m.home_score, m.away_score ]
+    assert_equal [ 7, 4 ], [ m.home_frame_points, m.away_frame_points ]
+    m.undo!
+    assert_equal [ 7, 0 ], [ m.home_frame_points, m.away_frame_points ]
+
+    m.score!("home")
+    m.score!("home")
+    assert m.finished?
+    assert_equal "home", m.winner_side
+  end
+
+  test "frame points only in frames games" do
+    m = quick_match
+    m.start!(table: table, breaking_side: "home")
+    assert_raises(ArgumentError) { m.score!("home", points: 3, frame: true) }
+  end
+
   test "a match needs its lineup and a free table" do
     p1, p2 = players(2)
     t = table

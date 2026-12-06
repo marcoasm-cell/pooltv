@@ -60,7 +60,7 @@
 	<form class="flex flex-wrap gap-2 rounded-xl bg-gray-50 p-3 ring-1 ring-gray-200" onsubmit={addGame}>
 		<input class="field flex-1" placeholder={t('settings.gameNamePh')} bind:value={newGame.name} required
 			oninput={() => (newGame.key = newGame.name.toLowerCase().replace(/[^a-z0-9]+/g, '_'))} />
-		<select class="field w-28" bind:value={newGame.scoring_mode}><option value="racks">{t('scoring.racks')}</option><option value="points">{t('scoring.points')}</option></select>
+		<select class="field w-28" bind:value={newGame.scoring_mode}><option value="racks">{t('scoring.racks')}</option><option value="points">{t('scoring.points')}</option><option value="frames">{t('scoring.frames')}</option></select>
 		<input class="field w-20" type="number" min="1" bind:value={newGame.default_target} title={t('settings.defaultTitle')} />
 		<select class="field w-36" bind:value={newGame.break_rule}>
 			<option value="alternate">{t('break.alternate')}</option><option value="winner">{t('break.winner')}</option><option value="loser">{t('break.loser')}</option>

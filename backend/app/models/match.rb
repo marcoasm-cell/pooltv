@@ -63,6 +63,14 @@ class Match < ApplicationRecord
     game_type.points?
   end
 
+  def frames_mode?
+    game_type.frames?
+  end
+
+  def frame_points(side)
+    side == "home" ? home_frame_points : away_frame_points
+  end
+
   def side_players(side)
     match_players.select { |mp| mp.side == side }.map(&:player)
   end
@@ -134,7 +142,7 @@ class Match < ApplicationRecord
       # The scoreboard history no longer adds up to this score: nothing to undo
       match_events.active.update_all(undone_at: Time.current)
       now = Time.current
-      update!(home_score: scores[0], away_score: scores[1], status: "finished",
+      update!(home_score: scores[0], away_score: scores[1], home_frame_points: 0, away_frame_points: 0, status: "finished",
               winner_side: scores[0] > scores[1] ? "home" : "away",
               started_at: started_at || now, finished_at: ended_at || now, queue_position: nil)
       fixture&.match_started!
@@ -176,11 +184,14 @@ class Match < ApplicationRecord
     end
   end
 
-  # Adds a rack (racks mode) or points (points mode, may be negative for
-  # fouls) to a side, finishing the match when the target is reached.
-  def score!(side, points: 1, user: nil)
+  # Adds a rack (racks mode), a frame (frames mode) or points (points mode,
+  # may be negative for fouls) to a side, finishing the match when the
+  # target is reached. frame: true (frames mode) adds points to the frame in
+  # play instead; winning a frame starts the next one from zero.
+  def score!(side, points: 1, user: nil, frame: false)
     raise Errors::InvalidState, I18n.t("app_errors.match_not_live") unless live?
     raise ArgumentError, I18n.t("app_errors.unknown_side", side:) unless side.in?(SIDES)
+    return add_frame_points!(side, points:, user:) if frame
 
     points = points.to_i
     points = 1 unless points_mode?
@@ -188,9 +199,11 @@ class Match < ApplicationRecord
 
     transaction do
       lock!
-      match_events.create!(side:, points:, user:, breaking_side_before: breaking_side)
+      match_events.create!(side:, points:, user:, breaking_side_before: breaking_side,
+                           home_frame_points_before: home_frame_points, away_frame_points_before: away_frame_points)
       self["#{side}_score"] += points
       self.breaking_side = next_breaker(side) unless points_mode?
+      self.home_frame_points = self.away_frame_points = 0
       save!
       finish!(side) if score(side) >= target
     end
@@ -208,8 +221,14 @@ class Match < ApplicationRecord
       raise Errors::InvalidState, I18n.t("app_errors.nothing_to_undo") unless event
 
       reopen! if finished?
-      self["#{event.side}_score"] -= event.points
-      self.breaking_side = event.breaking_side_before
+      if event.frame
+        self["#{event.side}_frame_points"] -= event.points
+      else
+        self["#{event.side}_score"] -= event.points
+        self.breaking_side = event.breaking_side_before
+        self.home_frame_points = event.home_frame_points_before || 0
+        self.away_frame_points = event.away_frame_points_before || 0
+      end
       event.update!(undone_at: Time.current)
       save!
     end
@@ -228,6 +247,23 @@ class Match < ApplicationRecord
   end
 
   private
+
+  # Snooker: points (pots, or fouls given to the opponent) of the frame in
+  # play. They never end the frame: the scorer taps the side that won it.
+  def add_frame_points!(side, points:, user:)
+    raise ArgumentError, I18n.t("app_errors.no_frame_points") unless frames_mode?
+
+    points = points.to_i
+    raise ArgumentError, I18n.t("app_errors.zero_points") if points.zero?
+
+    transaction do
+      lock!
+      match_events.create!(side:, points:, user:, frame: true, breaking_side_before: breaking_side)
+      self["#{side}_frame_points"] += points
+      save!
+    end
+    self
+  end
 
   def replace_players!(home:, away:)
     match_players.destroy_all

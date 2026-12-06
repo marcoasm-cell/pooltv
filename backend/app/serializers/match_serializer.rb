@@ -26,6 +26,8 @@ module MatchSerializer
     {
       name: match.side_name(side),
       score: match.score(side),
+      # Snooker: points of the frame in play
+      frame_points: match.frame_points(side),
       players: match.side_players(side).map { |p| PlayerSerializer.call(p) }
     }
   end
