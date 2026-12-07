@@ -6,7 +6,6 @@
 	import type { Player } from '#lib/types.ts';
 
 	let players = $state<Player[]>([]);
-	let form = $state({ name: '', nickname: '' });
 	let q = $state('');
 	let error = $state('');
 
@@ -29,13 +28,6 @@
 		}
 	}
 
-	const add = (e: SubmitEvent) => {
-		e.preventDefault();
-		run(async () => {
-			await api('/players', { body: form });
-			form = { name: '', nickname: '' };
-		});
-	};
 	const save = (p: Player, field: 'name' | 'nickname', value: string) =>
 		run(() => api(`/players/${p.id}`, { method: 'PATCH', body: { [field]: value } }));
 	const toggleFavorite = (p: Player) => run(() => api(`/players/${p.id}`, { method: 'PATCH', body: { favorite: !p.favorite } }));
@@ -47,17 +39,12 @@
 		<p class="eyebrow mb-1">{t('players.eyebrow')}</p>
 		<h1 class="page-title">{t('players.title')}</h1>
 	</div>
-	{#if session.canManage}<a href="/fpb" class="btn btn-ghost btn-sm">{t('fpb.link')}</a>{/if}
+	{#if session.canManage}
+		<a href="/fpb" class="btn btn-ghost btn-sm">{t('fpb.link')}</a>
+		<a href="/players/new" class="btn btn-primary btn-sm"><span class="btn-icon">+</span>{t('players.add')}</a>
+	{/if}
 </header>
 {#if error}<p class="alert-error mb-4">{error}</p>{/if}
-
-{#if session.canManage}
-	<form class="card mb-5 flex flex-wrap gap-2 p-3" onsubmit={add}>
-		<input class="field flex-1" placeholder={t('common.name')} bind:value={form.name} required />
-		<input class="field flex-1" placeholder={t('players.nicknamePh')} bind:value={form.nickname} />
-		<button class="btn btn-primary">{t('players.add')}</button>
-	</form>
-{/if}
 
 <div class="card overflow-hidden">
 	<div class="flex items-center gap-3 border-b border-gray-200 bg-gray-50/70 px-4 py-3">

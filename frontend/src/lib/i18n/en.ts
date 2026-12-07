@@ -93,6 +93,7 @@ const en: Record<Key, string> = {
 	'players.count.other': '{n} players',
 	'players.nickname': 'nickname',
 	'players.none': 'No players.',
+	'players.back': '← Players',
 
 	'fpb.eyebrow': 'Portuguese Billiards Federation',
 	'fpb.title': 'Import from the FPB',

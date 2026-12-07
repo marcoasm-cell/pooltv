@@ -92,6 +92,7 @@ const ptPT = {
 	'players.count.other': '{n} jogadores',
 	'players.nickname': 'alcunha',
 	'players.none': 'Sem jogadores.',
+	'players.back': '← Jogadores',
 
 	'fpb.eyebrow': 'Federação Portuguesa de Bilhar',
 	'fpb.title': 'Importar da FPB',
