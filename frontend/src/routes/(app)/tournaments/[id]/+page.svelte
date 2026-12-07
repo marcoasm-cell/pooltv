@@ -10,6 +10,7 @@
 	import { session } from '#lib/session.svelte.ts';
 	import type { Entry, Fixture, Player, PoolTable, Team, Tournament } from '#lib/types.ts';
 	import { downloadTournamentSheets, sheetFixtures } from '#lib/sheet/index.ts';
+	import { tournamentPageUrl } from '#lib/public/links.ts';
 
 	const id = $derived(Number(page.params.id));
 	let tour = $state<Tournament | null>(null);
@@ -245,6 +246,30 @@
 		fn();
 	};
 
+	// Share the public page: the system share sheet where there is one, else copy the link
+	let shared = $state(false);
+	async function share() {
+		const url = tournamentPageUrl(tour!.public_token);
+		if (navigator.share) {
+			menu = false;
+			try {
+				await navigator.share({ title: tour!.name, url });
+			} catch {
+				/* cancelled */
+			}
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(url);
+		} catch {
+			window.open(url, '_blank');
+			menu = false;
+			return;
+		}
+		shared = true;
+		setTimeout(() => ((shared = false), (menu = false)), 1200);
+	}
+
 	// The name can be changed at any time
 	let renaming = $state(false);
 	let newName = $state('');
@@ -318,6 +343,7 @@
 					{#if menu}
 						<div role="menu" tabindex="-1" class="absolute top-full right-0 z-20 mt-2 w-60 rounded-xl bg-white p-1.5 text-sm shadow-lg ring-1 ring-gray-200"
 							onclick={(e) => e.stopPropagation()} onkeydown={() => {}}>
+							<button role="menuitem" class="menu-item" onclick={share}>{shared ? t('tournament.shareCopied') : t('tournament.share')}</button>
 							<button role="menuitem" class="menu-item" onclick={menuAct(startRename)}>{t('tournament.rename')}</button>
 							{#if tour.archived_at}
 								<button role="menuitem" class="menu-item" onclick={menuAct(unarchive)}>{t('tournament.unarchive')}</button>

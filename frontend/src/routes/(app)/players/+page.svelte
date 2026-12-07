@@ -40,8 +40,8 @@
 		<h1 class="page-title">{t('players.title')}</h1>
 	</div>
 	{#if session.canManage}
-		<a href="/fpb" class="btn btn-ghost btn-sm">{t('fpb.link')}</a>
-		<a href="/players/new" class="btn btn-primary btn-sm"><span class="btn-icon">+</span>{t('players.add')}</a>
+		<a href="/fpb" class="btn btn-ghost">{t('fpb.link')}</a>
+		<a href="/players/new" class="btn btn-primary"><span class="btn-icon">+</span>{t('players.new')}</a>
 	{/if}
 </header>
 {#if error}<p class="alert-error mb-4">{error}</p>{/if}

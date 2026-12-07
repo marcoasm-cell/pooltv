@@ -84,6 +84,7 @@ const ptPT = {
 	'players.title': 'Jogadores',
 	'players.nicknamePh': 'Alcunha (mostrada na transmissão)',
 	'players.add': 'Adicionar jogador',
+	'players.new': 'Novo jogador',
 	'players.favorite': 'Marcar como favorito',
 	'players.isFavorite': 'Favorito',
 	'players.unfavorite': 'Remover dos favoritos',
@@ -208,6 +209,8 @@ const ptPT = {
 
 	'tournament.sheets': 'Descarregar fichas de jogo ({n})',
 	'tournament.more': 'Mais ações',
+	'tournament.share': 'Partilhar página pública',
+	'tournament.shareCopied': 'Link copiado ✓',
 	'tournament.rename': 'Mudar o nome',
 	'tournament.delete': 'Apagar torneio',
 	'tournament.startNeeds': 'Para iniciar, adicione mais {n} {what}',

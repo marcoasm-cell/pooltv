@@ -85,6 +85,7 @@ const en: Record<Key, string> = {
 	'players.title': 'Players',
 	'players.nicknamePh': 'Nickname (shown on stream)',
 	'players.add': 'Add player',
+	'players.new': 'New player',
 	'players.favorite': 'Mark as favourite',
 	'players.isFavorite': 'Favourite',
 	'players.unfavorite': 'Remove from favourites',
@@ -209,6 +210,8 @@ const en: Record<Key, string> = {
 
 	'tournament.sheets': 'Download game sheets ({n})',
 	'tournament.more': 'More actions',
+	'tournament.share': 'Share public page',
+	'tournament.shareCopied': 'Link copied ✓',
 	'tournament.rename': 'Rename',
 	'tournament.delete': 'Delete tournament',
 	'tournament.startNeeds': 'To start, add {n} more {what}',
