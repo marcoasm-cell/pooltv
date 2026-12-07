@@ -91,6 +91,25 @@ class FpbTest < ActiveSupport::TestCase
     assert_equal 0, result[:photos_queued]
   end
 
+  test "the nightly job syncs every account linked to the FPB" do
+    Fpb::Importer.new(account, client: FakeClient.new(self)).import(team_codes: [ "EQP7605" ])
+    account.players.find_by!(fpb_license: 8796).update!(name: "Old name")
+    other = Account.create!(name: "Other")
+    other.players.create!(name: "Local only")
+
+    FpbSyncJob.perform_now(client: FakeClient.new(self))
+
+    assert_equal "Bruno Bernardo", account.players.find_by!(fpb_license: 8796).name
+    assert_equal [ "Local only" ], other.players.pluck(:name)
+  end
+
+  test "is scheduled every day at midnight" do
+    task = YAML.load_file(Rails.root.join("config/recurring.yml"))["production"]["fpb_sync"]
+    assert_equal "FpbSyncJob", task["class"]
+    assert_equal "0 0 * * * Europe/Lisbon", task["schedule"]
+    assert Fugit.parse_cron(task["schedule"])
+  end
+
   test "links players and teams created by hand with the same name" do
     player = account.players.create!(name: "joão cardoso")
     team = account.teams.create!(name: "CB Canelas - Fastlane")
