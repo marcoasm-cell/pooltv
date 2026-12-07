@@ -691,8 +691,8 @@
 {#if showSubs && fixture}
 	{@const played = (fixture.matches ?? []).filter((x) => x.status === 'finished').length}
 	<!-- End of a round: substitutions popup, closed only on purpose (not by a stray tap outside) -->
-	<div class="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t('score.subsTitle')}>
-		<div class="card-dark w-full max-w-3xl bg-neutral-950! p-5 text-white sm:p-6">
+	<div class="fixed inset-0 z-40 flex overflow-y-auto overscroll-contain bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t('score.subsTitle')}>
+		<div class="card-dark m-auto w-full min-w-0 max-w-3xl bg-neutral-950! p-4 text-white sm:p-6">
 			<div class="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
 				<h2 class="font-condensed! text-[15px] font-bold! tracking-[0.16em]! text-gold-300 uppercase">{t('score.subsTitle')}</h2>
 				<span class="text-sm text-white/60">{t('score.subsPlayed', { n: played, total: fixture.matches?.length ?? 0 })}</span>
@@ -702,7 +702,7 @@
 			<div class="grid gap-4 sm:grid-cols-2">
 				{#each SIDES as side (side)}
 					{@const lineup = fixture[side]?.lineup}
-					<div class="rounded-xl bg-white/[0.03] p-4 ring-1 ring-white/10">
+					<div class="min-w-0 rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/10 sm:p-4">
 						<div class="mb-3 flex items-center gap-2">
 							<span class="h-2.5 w-2.5 rounded-full" style:background={nextMatch ? colorOf(nextMatch, side) : SIDE_COLOR[side]}></span>
 							<span class="truncate font-bold">{fixture[side]?.display_name}</span>
@@ -719,7 +719,7 @@
 										{#if inPlay}<span class="ml-1 text-xs font-semibold text-gold-300">· {t('score.subsInPlay')}</span>{/if}
 									</span>
 									{#if options.length}
-										<select class="rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-sm text-white" value="" {disabled}
+										<select class="w-28 shrink-0 rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-sm text-white sm:w-36" value="" {disabled}
 											onchange={(e) => substitute(side, i, e.currentTarget.value)} aria-label={t('fixture.substitute')}>
 											<option value="" class="text-black">{t('score.subsSwap')}</option>
 											{#each options as p (p.id)}<option value={p.id} class="text-black">{p.display_name}</option>{/each}
@@ -745,9 +745,9 @@
 
 {#if showPicker && !playing}
 	<!-- Any game of the tournament may be played next: the queue is only a suggestion -->
-	<div class="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t('score.pickTitle')}
+	<div class="fixed inset-0 z-40 flex overflow-y-auto overscroll-contain bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t('score.pickTitle')}
 		tabindex="-1" onclick={(e) => e.target === e.currentTarget && (showPicker = false)} onkeydown={(e) => e.key === 'Escape' && (showPicker = false)}>
-		<div class="card-dark w-full max-w-2xl bg-neutral-950! p-5 text-white sm:p-6">
+		<div class="card-dark m-auto w-full min-w-0 max-w-2xl bg-neutral-950! p-4 text-white sm:p-6">
 			<h2 class="mb-1 font-condensed! text-[15px] font-bold! tracking-[0.16em]! text-gold-300 uppercase">{t('score.pickTitle')}</h2>
 			<p class="mb-4 text-sm text-white/60">{t('score.pickHint')}</p>
 			<ul class="space-y-2">
