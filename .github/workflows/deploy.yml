@@ -43,7 +43,10 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           working-directory: backend
-          bundler-cache: true # reads backend/.ruby-version, caches gems
+          # Latest 3.4.x: newer runner images only ship the latest patch of each
+          # series, so the exact 3.4.2 in .ruby-version / Dockerfile isn't available.
+          ruby-version: "3.4"
+          bundler-cache: true # caches gems
       - run: bin/rails db:prepare
       - run: bin/rails test
 
