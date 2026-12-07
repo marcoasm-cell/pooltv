@@ -18,6 +18,7 @@
     player_in_use: "O jogador já jogou partidas e não pode ser removido"
     game_type_in_use: "O tipo de jogo está a ser usado"
     cannot_remove_self: "Não se pode remover a si próprio"
+    cannot_change_own_role: "Não pode alterar a sua própria função"
     table_busy: "%{table} está a jogar uma partida"
     bad_image: "O logótipo tem de ser uma imagem PNG, JPEG ou WebP até 5 MB"
     only_scheduled_change: "Só as partidas agendadas podem ser alteradas"

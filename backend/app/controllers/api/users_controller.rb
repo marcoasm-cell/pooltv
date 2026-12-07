@@ -11,8 +11,15 @@ class Api::UsersController < ApplicationController
     render json: user_json(user), status: :created
   end
 
+  # A blank password keeps the current one
   def update
-    @user.update!(user_params.compact_blank)
+    attrs = user_params.compact_blank
+    # Demoting oneself would lock the owner out of this page
+    if @user == current_user && attrs.key?(:role) && attrs[:role] != @user.role
+      raise Errors::InvalidState, I18n.t("app_errors.cannot_change_own_role")
+    end
+
+    @user.update!(attrs)
     render json: user_json(@user)
   end
 

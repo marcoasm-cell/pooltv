@@ -18,6 +18,7 @@ en:
     player_in_use: "Player has played matches and cannot be removed"
     game_type_in_use: "Game type is in use"
     cannot_remove_self: "You cannot remove yourself"
+    cannot_change_own_role: "You cannot change your own role"
     table_busy: "%{table} is playing a match"
     bad_image: "The logo must be a PNG, JPEG or WebP image up to 5 MB"
     only_scheduled_change: "Only scheduled matches can change"
