@@ -21,6 +21,8 @@
 	let busy = $state(false);
 	let error = $state('');
 	let points = $state(1);
+	// Snooker: the side whose foul is being entered (its value still to pick)
+	let foulSide = $state<Side | null>(null);
 	let breaker = $state<Side>('home');
 	// Snooker: reds racked per frame in the next match
 	let reds = $state(15);
@@ -108,6 +110,8 @@
 	// Snooker: a tap on a side wins the frame; the frame points go in apart
 	const framesMode = $derived(m?.game_type.scoring_mode === 'frames');
 	// Snooker ball values, with their colours
+	// Snooker: a foul gives the opponent 4 at least, or the value of the ball involved
+	const FOULS = [4, 5, 6, 7];
 	const BALLS = [
 		{ points: 1, color: '#c8102e' },
 		{ points: 2, color: '#f2c200' },
@@ -280,6 +284,10 @@
 
 	const score = (side: Side, pts = 1) => act(`/matches/${m!.id}/score`, { side, points: pts });
 	const addFramePoints = (side: Side, pts: number) => act(`/matches/${m!.id}/score`, { side, points: pts, frame: true });
+	const addFoul = (side: Side, pts: number) => {
+		foulSide = null;
+		act(`/matches/${m!.id}/score`, { side, points: pts, foul: true });
+	};
 	const undo = () => act(`/matches/${m!.id}/undo`);
 	// The game just played, still on the table: undoing its last rack reopens it
 	const last = $derived(m?.status === 'finished' ? m : null);
@@ -496,16 +504,15 @@
 		{#if framesMode}
 			{#if m.points_remaining !== null}
 				<!-- Snooker: what is still on the table, and the gap it has to cover -->
-				<div class="card-dark mt-3 flex flex-wrap items-baseline justify-center gap-x-6 gap-y-1 px-4 py-2">
-					<span class="flex items-baseline gap-2">
+				<div class="card-dark mt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 px-4 py-2">
+					<span class="flex items-center gap-2">
 						<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.pointsRemaining')}</span>
 						<span class="font-display text-2xl font-extrabold tabular-nums sm:text-3xl">{m.points_remaining}</span>
 					</span>
-					<span class="flex items-baseline gap-2">
+					<span class="flex items-center gap-2">
 						<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.pointsLead')}</span>
 						<span class="font-display text-2xl font-extrabold tabular-nums sm:text-3xl">{Math.abs(m.home.frame_points - m.away.frame_points)}</span>
 					</span>
-					<span class="text-xs text-white/50">{t('score.reds')}: {m.reds}</span>
 				</div>
 			{/if}
 			<!-- Snooker: points of the frame in play (a foul: the points go to the opponent) -->
@@ -517,14 +524,29 @@
 						</span>
 						<div class="flex flex-wrap justify-center gap-1.5 sm:gap-2">
 							{#each BALLS as ball (ball.points)}
-								<button class="grid h-10 w-10 place-items-center rounded-full font-display text-base font-extrabold sm:h-12 sm:w-12 sm:text-lg tabular-nums ring-2 ring-white/20 transition active:scale-95 disabled:opacity-40
+								<button class="ball grid h-10 w-10 place-items-center font-display text-base font-extrabold sm:h-12 sm:w-12 sm:text-lg tabular-nums disabled:opacity-40
 									{ball.points === 2 || ball.points === 6 ? 'text-black' : 'text-white'}"
-									style:background={ball.color} {disabled}
+									style:background-color={ball.color} {disabled}
 									onclick={() => addFramePoints(side, ball.points)}>
 									+{ball.points}
 								</button>
 							{/each}
 						</div>
+						{#if foulSide === side}
+							<div class="flex w-full flex-col items-center gap-2 border-t border-white/10 pt-2">
+								<span class="max-w-full truncate text-xs text-white/60">{t('score.foulBy', { name: m[side].name, opponent: m[side === 'home' ? 'away' : 'home'].name })}</span>
+								<div class="flex flex-wrap items-center justify-center gap-1.5">
+									{#each FOULS as p (p)}
+										<button class="h-9 min-w-11 rounded-full bg-white/10 px-3 font-semibold tabular-nums ring-1 ring-white/15 transition hover:bg-white/15 active:scale-95 disabled:opacity-40"
+											{disabled} onclick={() => addFoul(side, p)}>+{p}</button>
+									{/each}
+									<button class="h-9 rounded-full px-3 text-sm text-white/50 transition hover:text-white/80" onclick={() => (foulSide = null)}>{t('common.cancel')}</button>
+								</div>
+							</div>
+						{:else}
+							<button class="rounded-full px-4 py-1.5 font-condensed text-xs font-bold tracking-[0.16em] text-white/50 uppercase ring-1 ring-white/15 transition hover:text-white/80 disabled:opacity-40"
+								{disabled} onclick={() => (foulSide = side)}>{t('score.foul')}</button>
+						{/if}
 					</div>
 				{/each}
 			</div>

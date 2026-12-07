@@ -8,7 +8,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
-	import ShotClock from '#lib/components/ShotClock.svelte';
+	import ShotClockPanel from '#lib/components/ShotClockPanel.svelte';
 	import { errorMessage, roundLabel } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { live } from '#lib/live.svelte.ts';
@@ -21,6 +21,8 @@
 	let busy = $state(false);
 	let error = $state('');
 	let points = $state(1);
+	// Snooker: the side whose foul is being entered (its value still to pick)
+	let foulSide = $state<Side | null>(null);
 	let breaker = $state<Side>('home');
 	let reds = $state(15);
 	let pickedId = $state<number | null>(null);
@@ -31,6 +33,8 @@
 	const SIDES = ['home', 'away'] as const;
 	const SIDE_COLOR: Record<Side, string> = { home: '#1e5aa8', away: '#b0302a' };
 	const POINTS = [1, 2, 5, 10, 14, -1, -2, -15];
+	// Snooker: a foul gives the opponent 4 at least, or the value of the ball involved
+	const FOULS = [4, 5, 6, 7];
 	const BALLS = [
 		{ points: 1, color: '#c8102e' },
 		{ points: 2, color: '#f2c200' },
@@ -53,7 +57,6 @@
 	const disabled = $derived(busy || !live.connected);
 	const pointsMode = $derived(m?.game_type.scoring_mode === 'points');
 	const framesMode = $derived(m?.game_type.scoring_mode === 'frames');
-	const shotClock = $derived(!!table?.shot_clock?.on);
 
 	// Next game: the table's queue first, then any other game of the same tournament(s)
 	const suggested = $derived(table?.queue?.[0] ?? null);
@@ -168,6 +171,10 @@
 
 	const score = (side: Side) => act(`/matches/${m!.id}/score`, { side, points: pointsMode ? points : 1 });
 	const addFramePoints = (side: Side, pts: number) => act(`/matches/${m!.id}/score`, { side, points: pts, frame: true });
+	const addFoul = (side: Side, pts: number) => {
+		foulSide = null;
+		act(`/matches/${m!.id}/score`, { side, points: pts, foul: true });
+	};
 	const undo = () => act(`/matches/${m!.id}/undo`);
 	const concede = (winner: Side) => confirm(t('score.confirmConcede', { name: m![winner].name })) && act(`/matches/${m!.id}/finish`, { winner_side: winner });
 	const backToLast = (match: Match) =>
@@ -175,17 +182,9 @@
 	const clearTable = () => act(`/pool_tables/${tableId}/clear`);
 	const start = (next: Match) =>
 		act(`/matches/${next.id}/start`, { pool_table_id: tableId, breaking_side: breaker, ...(next.game_type.scoring_mode === 'frames' ? { reds } : {}) });
-	const patchTable = (body: Record<string, unknown>) => act(`/pool_tables/${tableId}`, body, 'PATCH');
 
 	function setShotClockState(state: ShotClockState) {
 		if (table) table.shot_clock = state;
-	}
-	async function setShotClock(on: boolean) {
-		try {
-			setShotClockState(await api<ShotClockState>(`/pool_tables/${tableId}/shot_clock`, { method: 'POST', body: { op: on ? 'on' : 'off' } }));
-		} catch (e) {
-			error = errorMessage(e);
-		}
 	}
 
 	// Team match: substitutions, during a game (the game in play changes player too) or between games
@@ -245,7 +244,8 @@
 	<p class="text-gray-500">{t('common.loading')}</p>
 {:else if m && playing}
 	{@const tm = m.team_match}
-	<section class="card mb-4 p-5">
+	<div class="mb-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+	<section class="card p-5">
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
 			<h2 class="text-lg">{t('manage.nowPlaying')}</h2>
 			<p class="text-sm text-gray-500">{metaOf(m)} · {raceLabel(m)}</p>
@@ -278,12 +278,25 @@
 					{#if framesMode}
 						<div class="flex flex-wrap justify-center gap-1.5">
 							{#each BALLS as ball (ball.points)}
-								<button class="grid h-10 w-10 place-items-center rounded-full font-bold tabular-nums ring-2 ring-black/10 transition active:scale-95 disabled:opacity-40
+								<button class="ball grid h-10 w-10 place-items-center font-bold tabular-nums disabled:opacity-40
 									{ball.points === 2 || ball.points === 6 ? 'text-black' : 'text-white'}"
-									style:background={ball.color} {disabled} aria-label={t('score.addFramePoints', { name: m[side].name })}
+									style:background-color={ball.color} {disabled} aria-label={t('score.addFramePoints', { name: m[side].name })}
 									onclick={() => addFramePoints(side, ball.points)}>+{ball.points}</button>
 							{/each}
 						</div>
+						{#if foulSide === side}
+							<div class="flex w-full flex-col items-center gap-2 border-t border-gray-100 pt-3">
+								<span class="max-w-full truncate text-xs text-gray-500">{t('score.foulBy', { name: m[side].name, opponent: m[side === 'home' ? 'away' : 'home'].name })}</span>
+								<div class="flex flex-wrap items-center justify-center gap-1.5">
+									{#each FOULS as p (p)}
+										<button class="btn btn-sm btn-ghost tabular-nums" {disabled} onclick={() => addFoul(side, p)}>+{p}</button>
+									{/each}
+									<button class="btn btn-sm" onclick={() => (foulSide = null)}>{t('common.cancel')}</button>
+								</div>
+							</div>
+						{:else}
+							<button class="btn btn-sm btn-ghost" {disabled} onclick={() => (foulSide = side)}>{t('score.foul')}</button>
+						{/if}
 					{/if}
 				</div>
 			{/each}
@@ -302,8 +315,7 @@
 		{#if framesMode && m.points_remaining !== null}
 			<p class="mt-4 text-center text-sm text-gray-600">
 				{t('score.pointsRemaining')}: <b class="tabular-nums">{m.points_remaining}</b> ·
-				{t('score.pointsLead')}: <b class="tabular-nums">{Math.abs(m.home.frame_points - m.away.frame_points)}</b> ·
-				{t('score.reds')}: {m.reds}
+				{t('score.pointsLead')}: <b class="tabular-nums">{Math.abs(m.home.frame_points - m.away.frame_points)}</b>
 			</p>
 		{/if}
 
@@ -316,24 +328,17 @@
 	</section>
 
 	<!-- Shot clock -->
-	<section class="card mb-4 p-5">
-		<label class="flex items-center gap-2 font-semibold">
-			<input type="checkbox" checked={shotClock} disabled={!live.connected} onchange={() => setShotClock(!shotClock)} />
-			{t('score.shotClock')}
-		</label>
-		{#if shotClock}
-			<div class="surface-dark mt-3 rounded-xl px-2 pb-2 text-white">
-				<ShotClock
-					{tableId}
-					state={table!.shot_clock}
-					names={{ home: m.home.name, away: m.away.name }}
-					colors={SIDE_COLOR}
-					disabled={!live.connected}
-					onchange={setShotClockState}
-					onerror={(e) => (error = errorMessage(e))} />
-			</div>
-		{/if}
-	</section>
+	<div class="lg:sticky lg:top-4">
+		<ShotClockPanel
+			{tableId}
+			state={table.shot_clock}
+			names={{ home: m.home.name, away: m.away.name }}
+			colors={SIDE_COLOR}
+			disabled={!live.connected}
+			onchange={setShotClockState}
+			onerror={(e) => (error = errorMessage(e))} />
+	</div>
+	</div>
 {:else}
 	{#if last}
 		<section class="card mb-4 flex flex-wrap items-center gap-3 p-5">
@@ -444,19 +449,4 @@
 			{/each}
 		</div>
 	</details>
-{/if}
-
-{#if table}
-	<!-- The table itself -->
-	<section class="card flex flex-wrap items-center gap-x-6 gap-y-2 p-5 text-sm">
-		<h2 class="mr-auto text-lg">{t('manage.settings')}</h2>
-		<label class="flex items-center gap-2">
-			<input type="checkbox" checked={table.overlay?.visible !== false} {disabled} onchange={() => patchTable({ overlay_settings: { visible: table!.overlay?.visible === false } })} />
-			{t('tables.overlayOn')}
-		</label>
-		<label class="flex items-center gap-2">
-			<input type="checkbox" checked={table.active} {disabled} onchange={() => patchTable({ active: !table!.active })} />
-			{t('tables.active')}
-		</label>
-	</section>
 {/if}

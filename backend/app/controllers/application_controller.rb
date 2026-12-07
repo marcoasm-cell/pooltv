@@ -81,6 +81,6 @@ class ApplicationController < ActionController::API
 
   def session_json(session)
     account = session.current_account
-    { user: user_json(session.user), account: { id: account.id, name: account.name } }
+    { user: user_json(session.user), account: { id: account.id, name: account.name, theme_color: account.overlay_config["theme_color"] } }
   end
 end

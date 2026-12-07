@@ -9,6 +9,8 @@ class Match < ApplicationRecord
   SNOOKER_REDS = [ 15, 10, 6 ].freeze
   # Snooker: yellow, green, brown, blue, pink, black
   SNOOKER_COLOURS = (2..7).to_a.freeze
+  # Snooker: what a foul gives the opponent (4 at least, or the ball's value)
+  SNOOKER_FOULS = (4..7).to_a.freeze
 
   belongs_to :account
   belongs_to :fixture, optional: true
@@ -79,8 +81,7 @@ class Match < ApplicationRecord
   # Snooker: points still on the table in the frame in play (nil in other
   # games). Worked out from the frame's taps: a +1 is a red; once the reds
   # are gone the next tap is the colour after the last red, then each tap
-  # of the lowest colour left takes it off. Fouls go in with the same balls,
-  # so a foul worth exactly the lowest colour left is read as that colour.
+  # of the lowest colour left takes it off. Fouls take nothing off.
   def points_remaining
     return nil unless frames_mode?
 
@@ -88,6 +89,8 @@ class Match < ApplicationRecord
     colour_after_red = false
     colours = SNOOKER_COLOURS.dup
     current_frame_events.each do |e|
+      next if e.foul
+
       if reds_left.positive?
         next unless e.points == 1
 
@@ -222,9 +225,11 @@ class Match < ApplicationRecord
   # may be negative for fouls) to a side, finishing the match when the
   # target is reached. frame: true (frames mode) adds points to the frame in
   # play instead; winning a frame starts the next one from zero.
-  def score!(side, points: 1, user: nil, frame: false)
+  # foul (snooker): side is who fouled; the points go to the opponent
+  def score!(side, points: 1, user: nil, frame: false, foul: false)
     raise Errors::InvalidState, I18n.t("app_errors.match_not_live") unless live?
     raise ArgumentError, I18n.t("app_errors.unknown_side", side:) unless side.in?(SIDES)
+    return add_foul!(side, points:, user:) if foul
     return add_frame_points!(side, points:, user:) if frame
 
     points = points.to_i
@@ -284,7 +289,7 @@ class Match < ApplicationRecord
 
   # Snooker: points (pots, or fouls given to the opponent) of the frame in
   # play. They never end the frame: the scorer taps the side that won it.
-  def add_frame_points!(side, points:, user:)
+  def add_frame_points!(side, points:, user:, foul: false)
     raise ArgumentError, I18n.t("app_errors.no_frame_points") unless frames_mode?
 
     points = points.to_i
@@ -292,11 +297,19 @@ class Match < ApplicationRecord
 
     transaction do
       lock!
-      match_events.create!(side:, points:, user:, frame: true, breaking_side_before: breaking_side)
+      match_events.create!(side:, points:, user:, frame: true, foul:, breaking_side_before: breaking_side)
       self["#{side}_frame_points"] += points
       save!
     end
     self
+  end
+
+  # Snooker: a foul by fouler_side, worth 4 to 7 points to the opponent
+  def add_foul!(fouler_side, points:, user:)
+    points = points.to_i
+    raise ArgumentError, I18n.t("app_errors.invalid_foul") unless points.in?(SNOOKER_FOULS)
+
+    add_frame_points!(fouler_side == "home" ? "away" : "home", points:, user:, foul: true)
   end
 
   # Snooker: the taps of the frame in play (those after the last frame won)

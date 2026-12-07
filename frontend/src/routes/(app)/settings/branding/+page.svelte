@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api, photoUrl } from '#lib/api.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
+	import { session } from '#lib/session.svelte.ts';
 	import { accountSettings } from '../account.svelte.ts';
 	import Sponsors from './Sponsors.svelte';
 
@@ -14,6 +15,15 @@
 	$effect(() => {
 		settings.load();
 	});
+
+	/** Saves the colour and recolours the app at once (the session keeps the club's colour) */
+	async function saveThemeColor(theme_color: string) {
+		await saveOverlay({ theme_color });
+		const saved = s.account?.overlay_settings?.theme_color;
+		if (saved && session.token && session.user && session.account) {
+			session.set({ token: session.token, user: session.user, account: { ...session.account, theme_color: saved } });
+		}
+	}
 
 	const uploadClubLogo = (e: Event) => {
 		const file = (e.currentTarget as HTMLInputElement).files?.[0];
@@ -65,13 +75,13 @@
 		<div class="mb-6 flex flex-wrap items-center gap-4">
 			<input type="color" class="h-10 w-14 cursor-pointer rounded border border-gray-200 bg-white p-1"
 				aria-label={t('settings.themeColor')} value={o.theme_color ?? DEFAULT_THEME_COLOR}
-				onchange={(e) => saveOverlay({ theme_color: e.currentTarget.value })} />
+				onchange={(e) => saveThemeColor(e.currentTarget.value)} />
 			<div class="flex flex-col gap-1">
 				<span class="text-sm font-medium">{t('settings.themeColor')}</span>
 				<span class="text-xs text-gray-500">{t('settings.themeColorHelp')}</span>
 			</div>
 			{#if o.theme_color && o.theme_color.toLowerCase() !== DEFAULT_THEME_COLOR}
-				<button class="link-danger" onclick={() => saveOverlay({ theme_color: DEFAULT_THEME_COLOR })}>{t('settings.themeColorReset')}</button>
+				<button class="link-danger" onclick={() => saveThemeColor(DEFAULT_THEME_COLOR)}>{t('settings.themeColorReset')}</button>
 			{/if}
 		</div>
 

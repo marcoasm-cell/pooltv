@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
+	import { applyAppTheme } from '#lib/appTheme.ts';
 	import Brand from '#lib/components/Brand.svelte';
 	import Credit from '#lib/components/Credit.svelte';
 	import LangSwitch from '#lib/components/LangSwitch.svelte';
@@ -68,6 +69,12 @@
 		api<{ user: User; account: Account }>('/me')
 			.then((data) => session.token === token && session.set({ token, ...data }))
 			.catch(() => {});
+	});
+
+	// The club's theme colour on the app's accents (the gold until it picks one)
+	$effect(() => {
+		applyAppTheme(session.account?.theme_color);
+		return () => applyAppTheme(null);
 	});
 
 	// The scoring screen runs full-screen on a tablet: no nav, no footer

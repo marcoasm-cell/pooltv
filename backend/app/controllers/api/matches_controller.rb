@@ -78,9 +78,12 @@ class Api::MatchesController < ApplicationController
   end
 
   # { side: "home"|"away", points: n } (points only for points games)
+  # Snooker: frame: true for frame points; foul: true with side the one who
+  # fouled (the points go to the opponent)
   def score
+    bool = ActiveModel::Type::Boolean.new
     @match.score!(params.require(:side), points: params[:points] || 1, user: current_user,
-                  frame: ActiveModel::Type::Boolean.new.cast(params[:frame]) || false)
+                  frame: bool.cast(params[:frame]) || false, foul: bool.cast(params[:foul]) || false)
     @match.pool_table&.shot_clock_scored!(@match)
     render json: MatchSerializer.call(@match)
   end

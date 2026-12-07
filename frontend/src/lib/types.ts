@@ -276,6 +276,8 @@ export interface Account {
 	id: number;
 	name: string;
 	logo_url?: string | null;
+	/** The club's theme colour, "#rrggbb" (in the session's account): accent of the app and overlays */
+	theme_color?: string;
 	overlay_settings?: OverlayConfig;
 	overlay_token?: string | null;
 }

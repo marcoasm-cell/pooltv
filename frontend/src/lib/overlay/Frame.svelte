@@ -52,7 +52,7 @@
 	let brandsWidth = $state(0);
 	let tailWidth = $state(0);
 	const size = $derived(
-		innerWidth <= 1200 ? { card: 220, gap: 8, space: 10, meta: 140 } : { card: 280, gap: 12, space: 18, meta: 320 }
+		innerWidth <= 1200 ? { card: 264, gap: 8, space: 10, meta: 140 } : { card: 336, gap: 12, space: 18, meta: 320 }
 	);
 	const room = $derived(
 		headerWidth - brandsWidth - tailWidth - (meta ? size.meta : 0) - size.space * (tailWidth ? 4 : 2)
@@ -242,19 +242,19 @@
 	.cell {
 		flex: none;
 		display: grid;
-		width: 280px;
-		height: 80px;
+		width: 336px;
+		height: 96px;
 	}
 	.sponsor {
 		grid-area: 1 / 1;
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: 14px;
 		min-width: 0;
 		box-sizing: border-box;
 		overflow: hidden;
-		padding: 6px 14px 6px 6px;
-		border-radius: 14px;
+		padding: 7px 17px 7px 7px;
+		border-radius: 17px;
 		background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.03));
 		box-shadow:
 			inset 0 0 0 1px rgb(255 255 255 / 0.1),
@@ -266,11 +266,11 @@
 		flex: none;
 		display: grid;
 		place-items: center;
-		width: 100px;
-		height: 68px;
-		padding: 6px 10px;
+		width: 120px;
+		height: 82px;
+		padding: 7px 12px;
 		box-sizing: border-box;
-		border-radius: 10px;
+		border-radius: 12px;
 		overflow: hidden;
 		background: rgb(255 255 255 / 0.94);
 	}
@@ -286,11 +286,11 @@
 	.who {
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
+		gap: 4px;
 		min-width: 0;
 	}
 	.who .name {
-		font-size: 20px;
+		font-size: 24px;
 		font-weight: 700;
 		line-height: 1.15;
 		color: #fff;
@@ -299,7 +299,7 @@
 		text-overflow: ellipsis;
 	}
 	.who .email {
-		font-size: 14px;
+		font-size: 17px;
 		font-weight: 500;
 		letter-spacing: 0.01em;
 		color: rgb(255 255 255 / 0.55);
@@ -385,25 +385,25 @@
 			gap: 8px;
 		}
 		.cell {
-			width: 220px;
-			height: 64px;
+			width: 264px;
+			height: 77px;
 		}
 		.sponsor {
-			gap: 10px;
-			padding: 5px 12px 5px 5px;
-			border-radius: 12px;
+			gap: 12px;
+			padding: 6px 14px 6px 6px;
+			border-radius: 14px;
 		}
 		.sponsor .logo {
-			width: 76px;
-			height: 54px;
-			padding: 5px 7px;
-			border-radius: 8px;
+			width: 91px;
+			height: 65px;
+			padding: 6px 8px;
+			border-radius: 10px;
 		}
 		.who .name {
-			font-size: 17px;
+			font-size: 20px;
 		}
 		.who .email {
-			font-size: 12px;
+			font-size: 14px;
 		}
 		.divider {
 			height: 32px;

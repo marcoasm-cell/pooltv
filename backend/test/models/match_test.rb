@@ -79,7 +79,8 @@ class MatchTest < ActiveSupport::TestCase
     m.score!("home", points: 7, frame: true) # a colour after a red goes back on
     assert_equal 5 * 8 + 27, m.points_remaining
     4.times { m.score!("home", points: 1, frame: true) }
-    m.score!("away", points: 4, frame: true) # a foul
+    m.score!("home", points: 4, foul: true) # a foul by home: 4 to away
+    assert_equal 4, m.away_frame_points
     assert_equal 8 + 27, m.points_remaining
     m.score!("home", points: 1, frame: true) # the last red: a colour still to come
     assert_equal 7 + 27, m.points_remaining
@@ -95,6 +96,26 @@ class MatchTest < ActiveSupport::TestCase
     assert_equal 6 * 8 + 27, m.points_remaining
     m.undo!
     assert_equal 25, m.points_remaining
+  end
+
+  test "snooker fouls go to the opponent and take no ball off the table" do
+    m = quick_match(key: "snooker", target: 2)
+    m.start!(table: table, breaking_side: "home", reds: 6)
+    6.times { m.score!("home", points: 1, frame: true) }
+    m.score!("home", points: 7, frame: true) # the colour after the last red
+    assert_equal 27, m.points_remaining
+
+    m.score!("away", points: 4, foul: true) # worth 4 to home
+    m.score!("home", points: 4, foul: true) # worth 4 to away
+    assert_equal 27, m.points_remaining
+    assert_equal [ 6 + 7 + 4, 4 ], [ m.home_frame_points, m.away_frame_points ]
+    m.score!("home", points: 2, frame: true) # a foul does not take the yellow
+    assert_equal 25, m.points_remaining
+
+    m.undo!
+    m.undo!
+    assert_equal [ 17, 0 ], [ m.home_frame_points, m.away_frame_points ]
+    assert_raises(ArgumentError) { m.score!("home", points: 3, foul: true) }
   end
 
   test "snooker reds must be a known variant" do

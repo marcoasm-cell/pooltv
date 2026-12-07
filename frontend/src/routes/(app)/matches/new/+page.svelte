@@ -8,6 +8,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
+	import SearchSelect from '#lib/components/SearchSelect.svelte';
 	import { errorMessage } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import type { GameType, Player, PoolTable, Side, Team } from '#lib/types.ts';
@@ -69,6 +70,7 @@
 	const perSide = $derived(form.kind === 'doubles' ? 2 : 1);
 	const playerById = $derived(new Map(players.map((p) => [p.id, p])));
 	const teamById = $derived(new Map(teams.map((x) => [x.id, x])));
+	const playerOptions = $derived(players.map((p) => ({ value: p.id, label: `${p.favorite ? '★ ' : ''}${p.name}` })));
 	// Team match: first team to this many games wins
 	let raceTo = $state(9);
 	const teamsReady = $derived(picked.home.length >= TEAM_SIZE && picked.away.length >= TEAM_SIZE);
@@ -251,16 +253,10 @@
 			<button type="button" class="btn btn-ghost btn-sm px-3" onclick={() => (newTeam[side] = null)} aria-label={t('common.cancel')}>✕</button>
 		</div>
 	{:else}
-		<select class="field mt-0! font-semibold" value={teamId[side]}
-			onchange={(e) => {
-				const v = e.currentTarget.value;
-				if (v === 'new') { newTeam[side] = ''; e.currentTarget.value = String(teamId[side]); }
-				else pickTeam(side, Number(v));
-			}}>
-			<option value={0} disabled>{t('newMatch.pickTeam')}</option>
-			{#each teams as x (x.id)}<option value={x.id} disabled={x.id === teamId[side === 'home' ? 'away' : 'home']}>{x.name}</option>{/each}
-			<option value="new">{t('newMatch.newTeamOpt')}</option>
-		</select>
+		<SearchSelect bold value={teamId[side]} placeholder={t('newMatch.pickTeam')}
+			options={teams.map((x) => ({ value: x.id, label: x.name, disabled: x.id === teamId[side === 'home' ? 'away' : 'home'] }))}
+			onpick={(id) => pickTeam(side, id)}
+			newLabel={t('newMatch.newTeamOpt')} onnew={(q) => (newTeam[side] = q)} />
 	{/if}
 {/snippet}
 
@@ -409,16 +405,10 @@
 											<span class="avatar" style:background={lineup[side][i] ? c : undefined}>
 												{lineup[side][i] ? initials(nameOf(lineup[side][i])) : '?'}
 											</span>
-											<select class="field mt-0! flex-1" value={lineup[side][i]}
-												onchange={(e) => {
-													const v = e.currentTarget.value;
-													if (v === 'new') { newPlayer[key] = ''; e.currentTarget.value = String(lineup[side][i]); }
-													else lineup[side][i] = Number(v);
-												}}>
-												<option value={0} disabled>{t('newMatch.pickPlayer')}</option>
-												{#each players as p (p.id)}<option value={p.id}>{p.favorite ? '★ ' : ''}{p.name}</option>{/each}
-												<option value="new">{t('newMatch.newPlayerOpt')}</option>
-											</select>
+											<SearchSelect class="flex-1" value={lineup[side][i]} placeholder={t('newMatch.pickPlayer')}
+												options={playerOptions}
+												onpick={(id) => (lineup[side][i] = id)}
+												newLabel={t('newMatch.newPlayerOpt')} onnew={(q) => (newPlayer[key] = q)} />
 										</div>
 									{/if}
 								{/each}
@@ -432,7 +422,7 @@
 											<span class="w-7 text-center font-condensed text-base font-bold {reserve ? 'text-gold-600' : 'text-gray-400'}">
 												{reserve ? t('newMatch.reserveTag', { n: i - TEAM_SIZE + 1 }) : `${i + 1}º`}
 											</span>
-											<span class="avatar" style:background={reserve ? '#cc8a10' : c}>{initials(nameOf(pid))}</span>
+											<span class="avatar" style:background={reserve ? 'var(--color-gold-500)' : c}>{initials(nameOf(pid))}</span>
 											<span class="flex-1 truncate font-medium">{nameOf(pid)}</span>
 										</li>
 									{/each}
@@ -466,7 +456,7 @@
 											<span class="w-7 text-center font-condensed text-base font-bold {reserve ? 'text-gold-600' : 'text-gray-400'}">
 												{reserve ? t('newMatch.reserveTag', { n: i - TEAM_SIZE + 1 }) : `${i + 1}º`}
 											</span>
-											<span class="avatar" style:background={reserve ? '#cc8a10' : c}>{initials(nameOf(pid))}</span>
+											<span class="avatar" style:background={reserve ? 'var(--color-gold-500)' : c}>{initials(nameOf(pid))}</span>
 											<span class="flex-1 truncate font-medium">{nameOf(pid)}</span>
 											<span class="flex opacity-50 transition group-hover:opacity-100">
 												<button type="button" class="icon-btn" disabled={i === 0} onclick={() => move(side, i, -1)} aria-label={t('common.moveUp')}>↑</button>

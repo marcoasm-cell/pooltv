@@ -2,15 +2,16 @@
   Shot clock of the scoring screen: the time a player has for each shot.
   Its state lives on the server (one clock per table), so every tablet at the
   table and the overlays show the same time; each tap here goes to the server.
-  Tap the time to (re)start it for the next shot; each side has one extension
-  per rack. A score change stops it at full time (done by the server).
+  Tap the time to (re)start it for the next shot; the round button pauses it.
+  Each side has one extension per rack, on its own side of the screen like
+  its scoring panel. A score change stops it at full time (done by the server).
   Sounds at 10 s left (one beep), at 5 s (two higher beeps) and when the time
   runs out (a long tone and a vibration).
 -->
 <script lang="ts">
 	import { api } from '#lib/api.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import { useShotClock } from '#lib/shotClock.svelte.ts';
+	import { useShotClock, useShotClockSounds } from '#lib/shotClock.svelte.ts';
 	import type { ShotClockState, Side } from '#lib/types.ts';
 
 	type Props = {
@@ -34,6 +35,11 @@
 	const remaining = $derived(Math.max(0, clock.remaining));
 	const expired = $derived(clock.expired);
 	const warn = $derived(!expired && remaining <= 10);
+	// Untouched since the last shot: full time and not counting
+	const ready = $derived(!clock.running && !expired && clock.remainingMs >= state.full_ms);
+	const hint = $derived(
+		expired ? 'score.shotClockRestart' : clock.running ? 'score.shotClockRestart' : ready ? 'score.shotClockStart' : 'manage.clockPaused'
+	);
 
 	async function send(op: string, extra: Record<string, unknown> = {}) {
 		unlockAudio();
@@ -49,122 +55,112 @@
 	const extend = (side: Side) => send('extend', { side });
 	const setDuration = (n: number) => send('duration', { seconds: n });
 
-	// Sounds when the count crosses 10 s and 5 s left, and when the time runs out
-	let lastSecond = 0;
-	let wasRunning = false;
-	$effect(() => {
-		const s = remaining;
-		const running = clock.running;
-		const crossed = (n: number) => running && wasRunning && lastSecond > n && s <= n;
-		if (wasRunning && !running && clock.expired) {
-			beep(880, 1);
-			navigator.vibrate?.([300, 100, 300]);
-		} else if (crossed(5)) {
-			beep(880, 0.15);
-			beep(880, 0.15, 0.22);
-			navigator.vibrate?.(150);
-		} else if (crossed(10)) {
-			beep(660, 0.2);
-		}
-		lastSecond = s;
-		wasRunning = running;
-	});
-
-	// Sound: the Web Audio context needs a tap to start (autoplay rules)
-	let audio: AudioContext | null = null;
-	function unlockAudio() {
-		try {
-			audio ??= new AudioContext();
-			if (audio.state === 'suspended') audio.resume().catch(() => {});
-		} catch {
-			/* no sound on this device */
-		}
-	}
-	// Any tap on the scoring screen unlocks it, so a tablet that only scores also beeps
-	$effect(() => {
-		window.addEventListener('pointerdown', unlockAudio);
-		return () => window.removeEventListener('pointerdown', unlockAudio);
-	});
-	function beep(freq: number, duration: number, delay = 0) {
-		if (!audio) return;
-		const at = audio.currentTime + delay;
-		const osc = audio.createOscillator();
-		const gain = audio.createGain();
-		osc.frequency.value = freq;
-		gain.gain.setValueAtTime(0.25, at);
-		gain.gain.exponentialRampToValueAtTime(0.001, at + duration);
-		osc.connect(gain).connect(audio.destination);
-		osc.start(at);
-		osc.stop(at + duration);
-	}
-	$effect(() => () => {
-		audio?.close().catch(() => {});
-	});
+	const { unlock: unlockAudio } = useShotClockSounds(clock);
 </script>
 
-<div class="clock mt-3 flex flex-wrap items-center gap-2 p-2 sm:flex-nowrap" class:warn class:expired>
-	<div class="flex items-center gap-2 px-1">
-		<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/70 uppercase">{t('score.shotClock')}</span>
-		<select class="rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-sm text-white" value={seconds} {disabled}
-			onchange={(e) => setDuration(Number(e.currentTarget.value))} aria-label={t('score.shotClockDuration')}>
-			{#each DURATIONS as n (n)}<option value={n} class="text-black">{n} s</option>{/each}
-		</select>
+<div class="clock mt-3 p-2" class:warn class:expired class:running={clock.running}>
+	<!-- The time: tap to (re)start the clock for the next shot; pause on its right -->
+	<div class="time-wrap relative flex min-w-0 items-stretch overflow-hidden rounded-xl" style:grid-area="time">
+		<button class="time flex min-w-0 flex-1 items-center justify-center gap-3 px-4 py-2 transition active:scale-[0.99] sm:gap-4"
+			{disabled} onclick={restart} aria-label={t(ready ? 'score.shotClockStart' : 'score.shotClockRestart')}>
+			<span class="font-display leading-none font-extrabold tabular-nums {expired ? 'text-4xl sm:text-5xl' : 'text-5xl sm:text-6xl'}" aria-live="polite">
+				{expired ? t('score.shotClockTime') : remaining}
+			</span>
+			<span class="flex min-w-0 flex-col items-start text-left">
+				<span class="font-condensed text-xs font-bold tracking-[0.16em] text-white/50 uppercase">{t('score.shotClock')}</span>
+				<span class="truncate text-sm font-semibold text-white/80">{t(hint)}</span>
+			</span>
+		</button>
+		<button class="pause grid w-14 shrink-0 place-items-center text-lg transition disabled:opacity-35 sm:w-16" disabled={disabled || (expired && !clock.running) || ready}
+			onclick={togglePause} aria-label={t(clock.running ? 'score.shotClockPause' : 'score.shotClockResume')} title={t(clock.running ? 'score.shotClockPause' : 'score.shotClockResume')}>
+			{clock.running ? '❚❚' : '▶'}
+		</button>
+		<span class="bar pointer-events-none absolute inset-x-0 bottom-0 h-1 origin-left" style:transform="scaleX({clock.progress})"></span>
 	</div>
 
-	{#each SIDES as side, j (side)}
-		{#if j === 1}
-			<!-- The time: tap to start the clock for the next shot -->
-			<button class="time relative order-first flex min-w-40 flex-1 flex-col items-center overflow-hidden rounded-xl px-4 py-1.5 sm:order-none"
-				{disabled} onclick={restart} aria-label={t('score.shotClockRestart')} title={t('score.shotClockRestart')}>
-				<span class="font-display text-4xl leading-none font-extrabold tabular-nums">{expired ? t('score.shotClockTime') : remaining}</span>
-				<span class="mt-1 text-[11px] font-semibold text-white/60">
-					{t(clock.running || expired ? 'score.shotClockRestart' : 'score.shotClockStart')}
-				</span>
-				<span class="bar absolute inset-x-0 bottom-0 h-1 origin-left" style:transform="scaleX({clock.progress})"></span>
-			</button>
-		{/if}
-		<button class="ext flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition disabled:opacity-35"
-			disabled={disabled || state.used_ext.includes(side)} onclick={() => extend(side)}
+	<!-- One extension per side and rack, on that side -->
+	{#each SIDES as side (side)}
+		{@const used = state.used_ext.includes(side)}
+		<button class="ext flex min-w-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left transition active:scale-[0.98] disabled:opacity-40 sm:px-4
+			{side === 'away' ? 'flex-row-reverse text-right' : ''}"
+			style:grid-area={side} style:--c={colors[side]}
+			disabled={disabled || used} onclick={() => extend(side)}
 			title={t('score.shotClockExtension', { name: names[side], n: extension })}>
-			<span class="h-2 w-2 shrink-0 rounded-full" style:background={colors[side]}></span>
-			<span class="max-w-28 truncate">{names[side]}</span>
-			<span class="tabular-nums text-white/70">+{extension}s</span>
+			<span class="h-8 w-1 shrink-0 rounded-full" style:background={colors[side]}></span>
+			<span class="flex min-w-0 flex-col {side === 'away' ? 'items-end' : 'items-start'}">
+				<span class="font-display text-xl leading-none font-extrabold tabular-nums {used ? 'line-through' : ''}">+{extension}s</span>
+				<span class="mt-1 max-w-32 truncate text-xs font-semibold text-white/60">{used ? t('manage.clockExtUsed') : names[side]}</span>
+			</span>
 		</button>
 	{/each}
 
-	<button class="ext grid h-10 w-10 shrink-0 place-items-center rounded-full disabled:opacity-35" disabled={disabled || (expired && !clock.running)}
-		onclick={togglePause} aria-label={t(clock.running ? 'score.shotClockPause' : 'score.shotClockResume')} title={t(clock.running ? 'score.shotClockPause' : 'score.shotClockResume')}>
-		{clock.running ? '❚❚' : '▶'}
-	</button>
-	<button class="ext grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/60 disabled:opacity-35" {disabled} onclick={() => send('off')} aria-label={t('score.shotClockOff')} title={t('score.shotClockOff')}>✕</button>
+	<!-- Time per shot -->
+	<label class="dur flex items-center justify-center" style:grid-area="dur">
+		<span class="sr-only">{t('score.shotClockDuration')}</span>
+		<select class="h-full rounded-xl border-0 bg-white/5 px-3 text-sm font-semibold text-white/80 tabular-nums" value={seconds} {disabled}
+			onchange={(e) => setDuration(Number(e.currentTarget.value))} title={t('score.shotClockDuration')}>
+			{#each DURATIONS as n (n)}<option value={n} class="text-black">{n} s</option>{/each}
+		</select>
+	</label>
 </div>
 
 <style>
 	.clock {
+		display: grid;
+		gap: 0.5rem;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+		grid-template-areas:
+			'time time time'
+			'home away dur';
 		border-radius: 1rem;
 		border: 1px solid rgb(255 255 255 / 0.1);
 		background: rgb(255 255 255 / 0.04);
+		transition: border-color 0.2s;
 	}
-	.time {
+	/* Wide enough: the extensions either side of the time, like the panels */
+	@media (min-width: 640px) {
+		.clock {
+			grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr) auto minmax(9rem, 13rem);
+			grid-template-areas: 'home time dur away';
+		}
+	}
+	.time-wrap {
 		background: rgb(255 255 255 / 0.06);
 		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+	}
+	.pause {
+		border-left: 1px solid rgb(255 255 255 / 0.1);
+		background: rgb(255 255 255 / 0.03);
 	}
 	.bar {
 		background: var(--color-gold-300);
 		transition: transform 0.1s linear;
 	}
 	.ext {
-		background: rgb(255 255 255 / 0.08);
+		background: rgb(255 255 255 / 0.06);
+	}
+	.ext:hover:not(:disabled) {
+		background: color-mix(in oklab, var(--c) 18%, rgb(255 255 255 / 0.06));
+	}
+	.warn {
+		border-color: rgb(251 191 36 / 0.5);
 	}
 	.warn .time {
 		color: #fbbf24;
+	}
+	.warn .time-wrap {
 		box-shadow: inset 0 0 0 1.5px #fbbf24;
 	}
 	.warn .bar {
 		background: #fbbf24;
 	}
+	.expired {
+		border-color: rgb(239 68 68 / 0.5);
+	}
 	.expired .time {
 		color: #fca5a5;
+	}
+	.expired .time-wrap {
 		background: rgb(239 68 68 / 0.2);
 		box-shadow: inset 0 0 0 1.5px #ef4444;
 		animation: flash 0.8s ease-in-out infinite alternate;
@@ -172,6 +168,12 @@
 	@keyframes flash {
 		to {
 			background: rgb(239 68 68 / 0.05);
+		}
+	}
+	/* Phone lying down: thinner */
+	@media (max-height: 520px) and (orientation: landscape) {
+		.clock .time {
+			padding-block: 0.25rem;
 		}
 	}
 </style>

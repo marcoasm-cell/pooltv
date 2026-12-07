@@ -87,6 +87,10 @@ class BrandingTest < ActionDispatch::IntegrationTest
     get "/api/overlay/all/#{json["overlay_token"]}"
     assert_equal "#1e5aa8", json.dig("branding", "theme_color")
 
+    # The app takes it from the session's account
+    get "/api/me", headers: @auth
+    assert_equal "#1e5aa8", json.dig("account", "theme_color")
+
     patch "/api/account", params: { overlay_settings: { theme_color: "blue" } }, headers: @auth
     assert_response :unprocessable_content
   end

@@ -5,6 +5,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { photoUrl } from '../api.ts';
+	import { applyAppTheme } from '../appTheme.ts';
 	import type { LiveStatus } from '../cable.ts';
 	import Brand from '../components/Brand.svelte';
 	import Credit from '../components/Credit.svelte';
@@ -13,6 +14,12 @@
 	import type { Branding } from '../types.ts';
 
 	let { branding, status, children }: { branding: Branding | null; status: LiveStatus; children: Snippet } = $props();
+
+	// The club's theme colour on the page's accents
+	$effect(() => {
+		applyAppTheme(branding?.theme_color);
+		return () => applyAppTheme(null);
+	});
 </script>
 
 <div class="flex min-h-dvh flex-col">

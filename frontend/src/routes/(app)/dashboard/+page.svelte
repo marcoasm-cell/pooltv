@@ -94,6 +94,17 @@
 						<p class="mt-3 text-center text-xs text-gray-500">
 							{[m.name ?? m.tournament?.name, m.round_label?.key === 'friendly' ? null : roundLabel(m.round_label), m.game_type.name].filter(Boolean).join(' · ')}
 						</p>
+					{:else if table.next_match}
+						{@const n = table.next_match}
+						<p class="eyebrow mb-2 text-center">{t('common.upNext')}</p>
+						<p class="flex items-center gap-3 font-semibold">
+							<span class="flex-1 truncate text-right">{n.home.name}</span>
+							<span class="text-xs text-gray-400">{t('common.vs')}</span>
+							<span class="flex-1 truncate">{n.away.name}</span>
+						</p>
+						<p class="mt-3 text-center text-xs text-gray-500">
+							{[n.name ?? n.tournament?.name, n.round_label?.key === 'friendly' ? null : roundLabel(n.round_label), n.game_type.name].filter(Boolean).join(' · ')}
+						</p>
 					{:else}
 						<p class="text-center text-sm text-gray-400">{t('dashboard.tableFree')}</p>
 					{/if}
@@ -120,17 +131,14 @@
 				{#if errors[table.id]}<p class="alert-error mx-4 mb-3 text-xs">{errors[table.id]}</p>{/if}
 
 				<div class="flex items-center gap-3 border-t border-gray-100 px-4 py-3">
-					<p class="min-w-0 flex-1 truncate text-xs text-gray-500">
-						{#if table.next_match}
-							<span class="font-semibold text-gray-600">{t('common.upNext')}</span> · {table.next_match.home.name} {t('common.vs')} {table.next_match.away.name}
-						{:else}
-							{t('dashboard.nothingQueued')}
-						{/if}
-					</p>
+					<span class="flex-1"></span>
 					{#if m?.status === 'live' && ending !== table.id}
 						<button class="btn btn-ghost btn-sm" {disabled} onclick={() => { ending = table.id; errors[table.id] = ''; }}>{t('dashboard.end')}</button>
 					{:else if m?.status === 'finished' && session.canManage}
 						<button class="btn btn-ghost btn-sm" {disabled} onclick={() => clearTable(table.id)}>{t('score.clear')}</button>
+					{/if}
+					{#if session.canManage}
+						<a href="/tables/{table.id}" class="btn btn-ghost btn-sm">{t('manage.open')}</a>
 					{/if}
 					<a {href} class="btn btn-dark btn-sm">{action}</a>
 				</div>

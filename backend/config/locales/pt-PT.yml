@@ -70,6 +70,7 @@
     match_not_live: "A partida não está em curso"
     zero_points: "Os pontos não podem ser 0"
     no_frame_points: "Este jogo não tem pontos por frame"
+    invalid_foul: "Uma falta vale de 4 a 7 pontos"
     nothing_to_undo: "Nada para desfazer"
     invalid_result: "O resultado precisa de dois números inteiros, não negativos e diferentes"
     tournament_started: "O torneio já começou"
