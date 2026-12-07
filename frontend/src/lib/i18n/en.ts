@@ -533,7 +533,6 @@ const en: Record<Key, string> = {
 	'manage.addFrame': '+1 frame',
 	'manage.winGame': 'Won the match',
 	'manage.next': 'Next game',
-	'manage.pickGame': 'Game up next',
 	'manage.clockOffHint': 'Off. Turn it on to time each shot, here, on the tablets and on the overlay.',
 	'manage.clockStart': 'Start',
 	'manage.clockRestart': 'Restart',

@@ -532,7 +532,6 @@ const ptPT = {
 	'manage.addFrame': '+1 frame',
 	'manage.winGame': 'Ganhou a partida',
 	'manage.next': 'Próximo jogo',
-	'manage.pickGame': 'Jogo a seguir',
 	'manage.clockOffHint': 'Desligado. Liga para contar o tempo de cada tacada, aqui, nos tablets e no overlay.',
 	'manage.clockStart': 'Começar',
 	'manage.clockRestart': 'Recomeçar',

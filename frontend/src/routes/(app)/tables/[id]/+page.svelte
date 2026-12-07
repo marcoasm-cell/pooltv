@@ -26,6 +26,7 @@
 	let breaker = $state<Side>('home');
 	let reds = $state(15);
 	let pickedId = $state<number | null>(null);
+	let showPicker = $state(false);
 	let tournamentGames = $state<Match[]>([]);
 	let liveGames = $state<Match[]>([]);
 	let tableNames = $state<Record<number, string>>({});
@@ -244,25 +245,25 @@
 	<p class="text-gray-500">{t('common.loading')}</p>
 {:else if m && playing}
 	{@const tm = m.team_match}
-	<div class="mb-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-	<section class="card p-5">
+	<div class="mb-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+	<section class="card min-w-0 p-4 sm:p-5">
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
 			<h2 class="text-lg">{t('manage.nowPlaying')}</h2>
 			<p class="text-sm text-gray-500">{metaOf(m)} · {raceLabel(m)}</p>
 		</div>
 		{#if tm}
-			<p class="mb-4 flex items-center justify-center gap-3 rounded-xl bg-gray-50 px-4 py-2 text-sm">
-				<span class="truncate font-semibold">{tm.home.name}</span>
-				<span class="font-display text-lg font-extrabold tabular-nums">{tm.home.score} – {tm.away.score}</span>
-				<span class="truncate font-semibold">{tm.away.name}</span>
-				{#if tm.target}<span class="text-gray-500">· {t('common.raceToLower', { n: tm.target })}</span>{/if}
+			<p class="mb-4 flex items-center justify-center gap-2 rounded-xl bg-gray-50 px-3 py-2 text-sm sm:gap-3 sm:px-4">
+				<span class="min-w-0 truncate font-semibold">{tm.home.name}</span>
+				<span class="shrink-0 font-display text-lg font-extrabold tabular-nums">{tm.home.score} – {tm.away.score}</span>
+				<span class="min-w-0 truncate font-semibold">{tm.away.name}</span>
+				{#if tm.target}<span class="hidden shrink-0 text-gray-500 sm:inline">· {t('common.raceToLower', { n: tm.target })}</span>{/if}
 			</p>
 		{/if}
 
 		<!-- One column per side: name, score and its buttons -->
-		<div class="grid gap-4 sm:grid-cols-2">
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 			{#each SIDES as side (side)}
-				<div class="flex flex-col items-center gap-3 rounded-xl p-4 ring-1 ring-gray-200" style:border-top="4px solid {SIDE_COLOR[side]}">
+				<div class="flex min-w-0 flex-col items-center gap-3 rounded-xl p-4 ring-1 ring-gray-200" style:border-top="4px solid {SIDE_COLOR[side]}">
 					<div class="flex max-w-full items-center gap-2">
 						{@render dot(side)}
 						<span class="truncate text-lg font-bold">{m[side].name}</span>
@@ -322,13 +323,13 @@
 		<div class="mt-5 flex flex-wrap items-center justify-center gap-2 border-t border-gray-100 pt-4">
 			<button class="btn btn-ghost" {disabled} onclick={undo}>{t('score.undo')}</button>
 			{#each SIDES as side (side)}
-				<button class="btn btn-ghost min-w-0" {disabled} onclick={() => concede(side)}><span class="truncate">{t('score.wins', { name: m[side].name })}</span></button>
+				<button class="btn btn-ghost max-w-full min-w-0" {disabled} onclick={() => concede(side)}><span class="truncate">{t('score.wins', { name: m[side].name })}</span></button>
 			{/each}
 		</div>
 	</section>
 
 	<!-- Shot clock -->
-	<div class="lg:sticky lg:top-4">
+	<div class="min-w-0 lg:sticky lg:top-4">
 		<ShotClockPanel
 			{tableId}
 			state={table.shot_clock}
@@ -341,9 +342,9 @@
 	</div>
 {:else}
 	{#if last}
-		<section class="card mb-4 flex flex-wrap items-center gap-3 p-5">
+		<section class="card mb-4 flex flex-wrap items-center gap-3 p-4 sm:p-5">
 			<span class="text-sm font-semibold text-gray-500">{t('score.lastGame')}</span>
-			<span class="min-w-0 flex-1 truncate">
+			<span class="min-w-0 flex-1 basis-48 truncate">
 				<span class={last.winner_side === 'home' ? 'font-bold' : ''}>{last.home.name}</span>
 				<span class="mx-1 font-display font-extrabold tabular-nums">{last.home.score} – {last.away.score}</span>
 				<span class={last.winner_side === 'away' ? 'font-bold' : ''}>{last.away.name}</span>
@@ -353,31 +354,29 @@
 		</section>
 	{/if}
 
-	<section class="card mb-4 p-5">
+	<section class="card mb-4 min-w-0 p-4 sm:p-5">
 		<h2 class="mb-4 text-lg">{t('manage.next')}</h2>
 		{#if nextMatch}
 			{@const next = nextMatch}
 			{@const reason = blockedReason(next)}
 			<div class="space-y-4">
-				{#if choices.length > 1}
-					<label class="lbl">
-						{t('manage.pickGame')}
-						<select class="field" value={next.id} onchange={(e) => {
-							const id = Number(e.currentTarget.value);
-							pickedId = id === suggested?.id ? null : id;
-						}}>
-							{#each choices as game (game.id)}
-								{@const why = blockedReason(game)}
-								<option value={game.id} disabled={!!why && game.id !== next.id}>
-									{game.home.name} {t('common.vs')} {game.away.name} · {whereOf(game)}{game.id === suggested?.id ? ` · ${t('score.pickSuggested')}` : ''}{why ? ` · ${why}` : ''}
-								</option>
-							{/each}
-						</select>
-					</label>
-				{:else}
-					<p class="font-semibold">{next.home.name} <span class="text-gray-400">{t('common.vs')}</span> {next.away.name}</p>
-				{/if}
-				<p class="text-sm text-gray-500">{metaOf(next)} · {raceLabel(next)}</p>
+				<div>
+					<p class="font-semibold break-words">{next.home.name} <span class="text-gray-400">{t('common.vs')}</span> {next.away.name}</p>
+					<p class="text-sm text-gray-500">
+						{metaOf(next)} · {raceLabel(next)}{next.pool_table_id !== tableId ? ` · ${whereOf(next)}` : ''}
+						{#if choices.length > 1}· <span class="font-semibold">{next.id === suggested?.id ? t('score.pickSuggested') : t('score.pickChosen')}</span>{/if}
+					</p>
+					{#if choices.length > 1}
+						<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+							<button class="btn btn-ghost btn-sm max-w-full min-w-0" onclick={() => (showPicker = true)}>
+								<span class="truncate">{t('score.pickOther', { n: choices.length })}</span>
+							</button>
+							{#if suggested && next.id !== suggested.id}
+								<button class="text-sm font-semibold text-gray-500 hover:text-gray-900 hover:underline" onclick={() => (pickedId = null)}>{t('score.pickBack')}</button>
+							{/if}
+						</div>
+					{/if}
+				</div>
 
 				<div>
 					<p class="mb-2 text-sm font-semibold text-gray-700">{t('score.whoBreaks')}</p>
@@ -417,13 +416,13 @@
 
 {#if table && canSub && fixture}
 	<!-- Team match: swap a player for the next games of a position (and the game in play) -->
-	<details class="card mb-4 p-5">
+	<details class="card mb-4 min-w-0 p-4 sm:p-5">
 		<summary class="cursor-pointer text-lg font-semibold">{t('score.subsTitle')}</summary>
 		<p class="mt-2 mb-4 text-sm text-gray-600">{t(playing ? 'score.subsLiveHint' : 'score.subsHint')}</p>
-		<div class="grid gap-4 sm:grid-cols-2">
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 			{#each SIDES as side (side)}
 				{@const lineup = fixture[side]?.lineup}
-				<div class="rounded-xl p-4 ring-1 ring-gray-200">
+				<div class="min-w-0 rounded-xl p-3 ring-1 ring-gray-200 sm:p-4">
 					<div class="mb-3 flex items-center gap-2 font-bold">{@render dot(side)}<span class="truncate">{fixture[side]?.display_name}</span></div>
 					<div class="space-y-2">
 						{#each lineup?.slots ?? [] as slot, i (i)}
@@ -436,7 +435,7 @@
 									{#if inPlay}<span class="text-xs font-semibold text-gold-700">· {t('score.subsInPlay')}</span>{/if}
 								</span>
 								{#if options.length}
-									<select class="field w-auto py-1 text-sm" value="" {disabled} onchange={(e) => substitute(side, i, e.currentTarget.value)} aria-label={t('fixture.substitute')}>
+									<select class="field w-28 shrink-0 py-1 text-sm sm:w-36"value="" {disabled} onchange={(e) => substitute(side, i, e.currentTarget.value)} aria-label={t('fixture.substitute')}>
 										<option value="">{t('score.subsSwap')}</option>
 										{#each options as p (p.id)}<option value={p.id}>{p.display_name}</option>{/each}
 									</select>
@@ -449,4 +448,35 @@
 			{/each}
 		</div>
 	</details>
+{/if}
+
+{#if showPicker && !playing && choices.length > 1}
+	<!-- Any game of the tournament may be played next: the queue is only a suggestion -->
+	<div class="fixed inset-0 z-40 flex overflow-y-auto overscroll-contain bg-black/50 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t('score.pickTitle')}
+		tabindex="-1" onclick={(e) => e.target === e.currentTarget && (showPicker = false)} onkeydown={(e) => e.key === 'Escape' && (showPicker = false)}>
+		<div class="card m-auto w-full max-w-2xl min-w-0 p-4 sm:p-6">
+			<h2 class="mb-1 text-lg">{t('score.pickTitle')}</h2>
+			<p class="mb-4 text-sm text-gray-500">{t('score.pickHint')}</p>
+			<ul class="space-y-2">
+				{#each choices as game (game.id)}
+					{@const reason = blockedReason(game)}
+					{@const current = game.id === nextMatch?.id}
+					<li>
+						<button class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-50 {current ? 'bg-gold-100 ring-gold-400' : 'ring-gray-200 hover:bg-gray-50'}"
+							disabled={!!reason && !current} aria-pressed={current} onclick={() => ((pickedId = game.id === suggested?.id ? null : game.id), (showPicker = false))}>
+							<span class="min-w-0 flex-1">
+								<span class="block truncate font-semibold">{game.home.name} <span class="text-gray-400">{t('common.vs')}</span> {game.away.name}</span>
+								<span class="block truncate text-xs text-gray-500"><span class="sm:hidden">{whereOf(game)} · </span>{metaOf(game)}{reason ? ` · ${reason}` : ''}</span>
+							</span>
+							<span class="hidden shrink-0 text-xs text-gray-500 sm:inline">{whereOf(game)}</span>
+							{#if game.id === suggested?.id}<span class="badge shrink-0 bg-gray-100 text-gray-600">{t('score.pickSuggested')}</span>{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
+			<div class="mt-5 flex justify-center">
+				<button class="btn btn-ghost" onclick={() => (showPicker = false)}>{t('public.close')}</button>
+			</div>
+		</div>
+	</div>
 {/if}
