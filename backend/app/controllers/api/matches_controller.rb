@@ -1,7 +1,7 @@
 # Scorers may play matches (lineup, start, unstart, score, undo, finish); setting
 # matches up is for admins.
 class Api::MatchesController < ApplicationController
-  before_action :require_manager!, only: %i[create update destroy assign result]
+  before_action :require_manager!, only: %i[create update destroy assign result clear_result]
   before_action :set_match, except: %i[index create]
 
   def index
@@ -113,6 +113,12 @@ class Api::MatchesController < ApplicationController
     @match.set_result!(home_score: params.require(:home_score), away_score: params.require(:away_score),
                        home: params.key?(:home) ? Array(params[:home]) : nil,
                        away: params.key?(:away) ? Array(params[:away]) : nil)
+    render json: MatchSerializer.call(@match)
+  end
+
+  # Result cleared (admins): the game goes back to scheduled, to be played again
+  def clear_result
+    @match.clear_result!
     render json: MatchSerializer.call(@match)
   end
 

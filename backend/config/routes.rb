@@ -59,6 +59,7 @@ Rails.application.routes.draw do
       member do
         put :lineup
         put :result
+        delete :result, action: :clear_result
         post :assign
         post :start
         post :score

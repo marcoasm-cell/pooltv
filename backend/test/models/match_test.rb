@@ -225,6 +225,29 @@ class MatchTest < ActiveSupport::TestCase
     assert_raises(Errors::InvalidState) { m1.reload.set_result!(home_score: 2, away_score: 1) }
   end
 
+  test "clearing a result lets the game be played again, until the next round starts" do
+    t = individual_tournament(4, format: "single_elimination", target: 2)
+    t.start!
+    semis = t.fixtures.where(round: 1).order(:position).to_a
+    m1 = play(semis[0], "home")
+    final = t.fixtures.find_by(round: 2)
+    assert_equal semis[0].home_entry, final.home_entry
+
+    m1.reload.clear_result!
+    assert m1.scheduled?
+    assert_nil m1.winner_side
+    assert_equal [ 0, 0 ], [ m1.home_score, m1.away_score ]
+    assert_equal "ready", semis[0].reload.status
+    assert_nil final.reload.home_entry
+    assert_raises(Errors::InvalidState) { m1.reload.clear_result! } # nothing to clear
+
+    m1 = play(semis[0], "away", on: table("Again"))
+    assert_equal semis[0].away_entry, final.reload.home_entry
+    play(semis[1], "home")
+    final.reload.matches.first.start!(table: table("Final"), breaking_side: "home")
+    assert_raises(Errors::InvalidState) { m1.reload.clear_result! }
+  end
+
   test "a result set by hand can change who played" do
     p1, p2, p3 = players(3)
     m = account.matches.create!(game_type: game_type, target: 3)

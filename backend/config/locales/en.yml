@@ -74,6 +74,7 @@ en:
     invalid_foul: "A foul is worth 4 to 7 points"
     nothing_to_undo: "Nothing to undo"
     unstart_after_score: "Something was already scored: undo it first"
+    no_result: "This game has no result to clear"
     invalid_result: "A result needs two different whole numbers, not negative"
     tournament_started: "Tournament already started"
     min_entries: "Needs at least 2 entries"

@@ -188,6 +188,33 @@ class Match < ApplicationRecord
     self
   end
 
+  # Clears the result (admins) so the game can be played again: it goes back
+  # to scheduled with no score. A fixture it had decided is reopened first,
+  # which fails once what it fed has started. A game being played stays on
+  # its table, first in the queue; a finished one waits for a free table.
+  def clear_result!
+    raise Errors::InvalidState, I18n.t("app_errors.no_result") unless live? || finished?
+    raise Errors::InvalidState, I18n.t("app_errors.tournament_ended") if tournament&.ended_early
+
+    transaction do
+      lock!
+      if finished?
+        update!(status: "live", winner_side: nil, pool_table: nil)
+        fixture&.reopen_for!(self)
+      end
+      match_events.active.update_all(undone_at: Time.current)
+      table = pool_table
+      first = table && table.queue.where.not(id:).minimum(:queue_position)
+      update!(status: "scheduled", winner_side: nil, started_at: nil, finished_at: nil,
+              home_score: 0, away_score: 0, home_frame_points: 0, away_frame_points: 0,
+              queue_position: table && (first || 1) - 1)
+      PoolTable.where(current_match_id: id).find_each { |t| t.update!(current_match: nil) }
+      fixture&.match_unstarted!
+      Tournament.fill_free_tables!(account)
+    end
+    self
+  end
+
   # Puts the match in a table's queue (nil removes it from any table)
   def assign_to!(table)
     raise Errors::InvalidState, I18n.t("app_errors.match_finished") if finished?

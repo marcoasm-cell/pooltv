@@ -74,6 +74,7 @@
     invalid_foul: "Uma falta vale de 4 a 7 pontos"
     nothing_to_undo: "Nada para desfazer"
     unstart_after_score: "Já há pontos marcados: desfaça-os primeiro"
+    no_result: "Este jogo não tem resultado para apagar"
     invalid_result: "O resultado precisa de dois números inteiros, não negativos e diferentes"
     tournament_started: "O torneio já começou"
     min_entries: "São precisas pelo menos 2 inscrições"
