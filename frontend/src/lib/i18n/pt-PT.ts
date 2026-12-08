@@ -482,6 +482,8 @@ const ptPT = {
 	'score.reds': 'Bolas vermelhas',
 	'score.perTap': 'Por toque',
 	'score.undo': '↶ Desfazer',
+	'score.unstart': '↶ Voltar atrás',
+	'score.confirmUnstart': 'Voltar atrás? A partida deixa de estar em curso e volta à fila desta mesa, por começar.',
 	'score.wins': '{name} ganha',
 	'score.final': 'Final · {meta}',
 	'score.undoLast': '↶ Desfazer último jogo',

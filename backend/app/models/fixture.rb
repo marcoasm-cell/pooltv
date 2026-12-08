@@ -58,6 +58,11 @@ class Fixture < ApplicationRecord
     update!(status: "live") if status == "ready"
   end
 
+  # A match start was taken back: ready again if none of its games is on
+  def match_unstarted!
+    update!(status: "ready") if status == "live" && matches.where.not(status: "scheduled").none?
+  end
+
   def match_finished!
     return if status == "finished"
 

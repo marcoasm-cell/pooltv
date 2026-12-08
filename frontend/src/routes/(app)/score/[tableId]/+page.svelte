@@ -289,6 +289,8 @@
 		act(`/matches/${m!.id}/score`, { side, points: pts, foul: true });
 	};
 	const undo = () => act(`/matches/${m!.id}/undo`);
+	// Started by mistake (nothing scored yet): back to the games waiting to start
+	const unstart = () => confirm(t('score.confirmUnstart')) && act(`/matches/${m!.id}/unstart`);
 	// The game just played, still on the table: undoing its last rack reopens it
 	const last = $derived(m?.status === 'finished' ? m : null);
 	const backToLast = (match: Match) =>
@@ -552,31 +554,36 @@
 			</div>
 		{/if}
 
-		<!-- Undo only with something to undo; "X wins" only when a tap doesn't already end the game -->
-		{@const canUndo = pointsMode || m.home.score + m.away.score + m.home.frame_points + m.away.frame_points > 0}
+		<!-- Undo only with something to undo, "go back" (takes the start back) only with nothing scored;
+		     "X wins" only when a tap doesn't already end the game -->
+		{@const scored = m.home.score + m.away.score + m.home.frame_points + m.away.frame_points !== 0}
+		{@const canUndo = pointsMode || scored}
 		{@const canConcede = pointsMode || m.target > 1}
-		{#if canUndo || canConcede || canSubLive}
-			<!-- Phones: undo on a row of its own, the two "wins" side by side; one line from sm up -->
-			<div class="mt-3 flex flex-wrap items-center justify-center gap-2">
-				{#if canUndo}
-					<button class="btn btn-ghost-dark basis-full justify-center py-3.5 sm:basis-auto" {disabled} onclick={undo}>
-						{t('score.undo')}
+		<!-- Phones: undo on a row of its own, the two "wins" side by side; one line from sm up -->
+		<div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+			{#if !scored}
+				<button class="btn btn-ghost-dark basis-full justify-center py-3.5 sm:basis-auto" {disabled} onclick={unstart}>
+					{t('score.unstart')}
+				</button>
+			{/if}
+			{#if canUndo}
+				<button class="btn btn-ghost-dark basis-full justify-center py-3.5 sm:basis-auto" {disabled} onclick={undo}>
+					{t('score.undo')}
+				</button>
+			{/if}
+			{#if canConcede}
+				{#each SIDES as side (side)}
+					<button class="btn btn-ghost-dark min-w-0 flex-1 justify-center py-3.5 sm:flex-none" {disabled} onclick={() => concede(side)}>
+						{@render trophy('h-4 w-4 shrink-0')}<span class="truncate">{t('score.wins', { name: m[side].name })}</span>
 					</button>
-				{/if}
-				{#if canConcede}
-					{#each SIDES as side (side)}
-						<button class="btn btn-ghost-dark min-w-0 flex-1 justify-center py-3.5 sm:flex-none" {disabled} onclick={() => concede(side)}>
-							{@render trophy('h-4 w-4 shrink-0')}<span class="truncate">{t('score.wins', { name: m[side].name })}</span>
-						</button>
-					{/each}
-				{/if}
-				{#if canSubLive}
-					<button class="btn btn-ghost-dark basis-full justify-center py-3.5 sm:basis-auto" {disabled} onclick={() => (liveSubs = true)}>
-						⇄ {t('score.subsTitle')}
-					</button>
-				{/if}
-			</div>
-		{/if}
+				{/each}
+			{/if}
+			{#if canSubLive}
+				<button class="btn btn-ghost-dark basis-full justify-center py-3.5 sm:basis-auto" {disabled} onclick={() => (liveSubs = true)}>
+					⇄ {t('score.subsTitle')}
+				</button>
+			{/if}
+		</div>
 	{:else}
 		{@const next = nextMatch}
 		{#if last}

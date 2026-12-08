@@ -274,6 +274,26 @@ class Match < ApplicationRecord
     self
   end
 
+  # Takes back a start made by mistake: the match goes back to scheduled,
+  # first in the queue of its table. Only before anything was scored.
+  def unstart!
+    raise Errors::InvalidState, I18n.t("app_errors.match_not_live") unless live?
+    raise Errors::InvalidState, I18n.t("app_errors.tournament_ended") if tournament&.ended_early
+
+    transaction do
+      lock!
+      raise Errors::InvalidState, I18n.t("app_errors.unstart_after_score") if match_events.active.exists?
+
+      table = pool_table
+      first = table && table.queue.where.not(id:).minimum(:queue_position)
+      update!(status: "scheduled", started_at: nil, home_score: 0, away_score: 0,
+              home_frame_points: 0, away_frame_points: 0, queue_position: table && (first || 1) - 1)
+      table.update!(current_match: nil) if table && table.current_match_id == id
+      fixture&.match_unstarted!
+    end
+    self
+  end
+
   # Ends the match. Also used for concessions and referee decisions.
   def finish!(winner_side)
     raise Errors::InvalidState, I18n.t("app_errors.match_not_live") unless live?

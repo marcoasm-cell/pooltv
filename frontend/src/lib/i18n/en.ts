@@ -483,6 +483,8 @@ const en: Record<Key, string> = {
 	'score.reds': 'Red balls',
 	'score.perTap': 'Per tap',
 	'score.undo': '↶ Undo',
+	'score.unstart': '↶ Go back',
+	'score.confirmUnstart': 'Go back? The match is no longer live and returns to this table’s queue, not started.',
 	'score.wins': '{name} wins',
 	'score.final': 'Final · {meta}',
 	'score.undoLast': '↶ Undo last rack',

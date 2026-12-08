@@ -63,6 +63,7 @@ Rails.application.routes.draw do
         post :start
         post :score
         post :undo
+        post :unstart
         post :finish
       end
     end

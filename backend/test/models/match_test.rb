@@ -35,6 +35,23 @@ class MatchTest < ActiveSupport::TestCase
     assert_raises(Errors::InvalidState) { m.undo! }
   end
 
+  test "unstart takes a start back before anything is scored" do
+    m = quick_match
+    t = table
+    m.start!(table: t, breaking_side: "home")
+    m.unstart!
+    assert m.scheduled?
+    assert_nil m.started_at
+    assert_nil t.reload.current_match
+    assert_equal m, t.queue.first
+    m.start!(table: t, breaking_side: "away")
+    m.score!("home")
+    assert_raises(Errors::InvalidState) { m.unstart! }
+    m.undo!
+    m.unstart!
+    assert m.scheduled?
+  end
+
   test "points games take negative points for fouls" do
     m = quick_match(key: "straight_pool", target: 100)
     m.start!(table: table, breaking_side: "home")

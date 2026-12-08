@@ -1,4 +1,4 @@
-# Scorers may play matches (lineup, start, score, undo, finish); setting
+# Scorers may play matches (lineup, start, unstart, score, undo, finish); setting
 # matches up is for admins.
 class Api::MatchesController < ApplicationController
   before_action :require_manager!, only: %i[create update destroy assign result]
@@ -91,6 +91,12 @@ class Api::MatchesController < ApplicationController
   def undo
     @match.undo!
     @match.pool_table&.shot_clock_scored!(@match)
+    render json: MatchSerializer.call(@match)
+  end
+
+  # A start made by mistake: back to scheduled, before anything was scored
+  def unstart
+    @match.unstart!
     render json: MatchSerializer.call(@match)
   end
 
