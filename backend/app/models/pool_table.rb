@@ -4,6 +4,7 @@ class PoolTable < ApplicationRecord
   belongs_to :account
   belongs_to :current_match, class_name: "Match", optional: true
   has_many :matches, dependent: :nullify
+  has_many :live_streams, dependent: :nullify
 
   has_secure_token :overlay_token, length: 32
 

@@ -16,3 +16,6 @@ production:
   fpb_sync:
     class: FpbSyncJob
     schedule: "0 0 * * * Europe/Lisbon" # every day at midnight, Portuguese time
+  youtube_live:
+    class: YoutubeLiveJob
+    schedule: every minute

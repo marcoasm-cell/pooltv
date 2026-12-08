@@ -1,0 +1,5 @@
+{"items":[
+ {"id":"live1","snippet":{"title":"Mesa 1 - Torneio","liveBroadcastContent":"live"},"liveStreamingDetails":{"actualStartTime":"2026-12-08T20:01:00Z"}},
+ {"id":"upcoming1","snippet":{"title":"Amanhã","liveBroadcastContent":"upcoming"},"liveStreamingDetails":{"scheduledStartTime":"2026-12-09T20:00:00Z"}},
+ {"id":"done1","snippet":{"title":"Ontem","liveBroadcastContent":"none"},"liveStreamingDetails":{"actualStartTime":"2026-12-07T20:00:00Z","actualEndTime":"2026-12-07T23:00:00Z"}}
+]}

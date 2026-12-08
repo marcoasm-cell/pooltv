@@ -14,6 +14,7 @@
 	import type { Fixture, Match, PoolTable, ShotClockState, Side } from '#lib/types.ts';
 	import QrCode from '#lib/components/QrCode.svelte';
 	import ShotClock from '#lib/components/ShotClock.svelte';
+	import YoutubeLive from '#lib/components/YoutubeLive.svelte';
 	import { publicUrl } from '#lib/public/links.ts';
 
 	const tableId = $derived(Number(page.params.tableId));
@@ -129,6 +130,14 @@
 	const qrMatch = $derived(m ?? nextMatch);
 	const qrUrl = $derived(qrMatch ? publicUrl(qrMatch) : null);
 	let showQr = $state(false);
+
+	// The table's live stream (found on the club's YouTube channel): the whistle
+	// opens it, to look again at a shot when the score is in doubt
+	const stream = $derived(table?.stream ?? null);
+	let showStream = $state(false);
+	$effect(() => {
+		if (!stream) showStream = false;
+	});
 
 	// Shot clock: one per table, kept on the server so every tablet and overlay shows it
 	const shotClock = $derived(!!table?.shot_clock?.on);
@@ -369,6 +378,15 @@
 			</span>
 		{/if}
 		<span class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3 {playing ? 'lg:ml-0' : 'mb-1'}">
+			{#if stream}
+				<button class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70 ring-1 ring-white/15 transition hover:text-gold-300 hover:ring-gold-300/40"
+					onclick={() => (showStream = true)} aria-label={t('score.stream')} title={t('score.stream')}>
+					<!-- Referee's whistle -->
+					<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<circle cx="8" cy="14" r="5" /><path d="M8 9h12a1 1 0 0 1 1 1v2.5a1 1 0 0 1-1 1h-7.5" /><path d="M15 9V7" /><circle cx="8" cy="14" r="1.2" />
+					</svg>
+				</button>
+			{/if}
 			{#if playing}
 				<button class="grid h-10 w-10 shrink-0 place-items-center rounded-full ring-1 transition hover:text-gold-300 hover:ring-gold-300/40 {shotClock ? 'text-gold-300 ring-gold-300/40' : 'text-white/70 ring-white/15'}"
 					onclick={() => setShotClock(!shotClock)} aria-pressed={shotClock}
@@ -789,7 +807,26 @@
 		</div>
 	</div>
 {/if}
-<svelte:window onkeydown={(e) => showQr && e.key === 'Escape' && (showQr = false)} />
+{#if showStream && stream}
+	<!-- The table's live stream, big; closed by the button or Escape (taps go to the player) -->
+	<div class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/90 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t('score.stream')}>
+		<div class="flex w-full max-w-6xl items-center gap-3 text-white">
+			<span class="badge badge-live shrink-0">{t('common.live')}</span>
+			<p class="min-w-0 flex-1 truncate text-sm text-white/70">{stream.title ?? ''}</p>
+			<button class="btn btn-ghost-dark btn-sm shrink-0" onclick={() => (showStream = false)}>{t('public.close')}</button>
+		</div>
+		<!-- As big as the screen allows, keeping 16:9 -->
+		<div class="w-full" style="max-width: min(72rem, calc((100dvh - 8rem) * 16 / 9))">
+			<YoutubeLive videoId={stream.video_id} title={stream.title} class="rounded-xl" />
+		</div>
+		<p class="text-xs text-white/50">{t('score.streamHelp')}</p>
+	</div>
+{/if}
+<svelte:window onkeydown={(e) => {
+	if (e.key !== 'Escape') return;
+	if (showStream) showStream = false;
+	else if (showQr) showQr = false;
+}} />
 
 <style lang="postcss">
 	@reference "../../../../app.css";

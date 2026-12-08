@@ -8,6 +8,7 @@
 	import type { LiveStatus } from '#lib/cable.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { matchCaption, raceLabel, teamTargetLabel } from '#lib/overlay/state.svelte.ts';
+	import YoutubeLive from '#lib/components/YoutubeLive.svelte';
 	import Avatar from '#lib/public/Avatar.svelte';
 	import { follow } from '#lib/public/follow.ts';
 	import Shell from '#lib/public/Shell.svelte';
@@ -43,6 +44,8 @@
 
 	const SIDES = ['home', 'away'] as const;
 	const table = $derived(tables.find((x) => x.id === match?.pool_table_id)?.name);
+	// The live stream of the match's table, while the match is on
+	const stream = $derived(match?.status === 'live' ? tables.find((x) => x.id === match?.pool_table_id)?.stream : null);
 	const caption = $derived(match ? matchCaption(match) : '');
 	const dots = $derived(!!match && match.game_type.scoring_mode !== 'points' && match.target > 1 && match.target <= 21);
 	const lost = (m: Match, side: Side) => !!m.winner_side && m.winner_side !== side;
@@ -69,6 +72,12 @@
 					<span class="rounded-full bg-white px-2.5 py-1 font-medium text-gray-600 ring-1 ring-gray-200">{chip}</span>
 				{/each}
 			</div>
+
+			{#if stream}
+				<div class="card mb-4 overflow-hidden">
+					<YoutubeLive videoId={stream.video_id} title={stream.title} />
+				</div>
+			{/if}
 
 			<section class="card overflow-hidden">
 				{#if tm}

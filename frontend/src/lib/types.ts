@@ -171,6 +171,8 @@ export interface PoolTable {
 	active: boolean;
 	overlay: OverlayConfig;
 	shot_clock: ShotClockState;
+	/** The table's live stream on the club's YouTube channel, if it is on air */
+	stream?: StreamRef | null;
 	overlay_token?: string;
 	current_match: Match | null;
 	/** players_hidden: a team match rubber whose player names stay off the overlays; team_names then come along */
@@ -280,10 +282,29 @@ export interface Account {
 	theme_color?: string;
 	overlay_settings?: OverlayConfig;
 	overlay_token?: string | null;
+	/** The club's YouTube channel, where live streams are looked for */
+	youtube?: { channel_id: string | null; channel_name: string | null; checked_at: string | null; configured: boolean };
 }
 
 /** What a public page knows of the club's tables: their names */
 export interface PublicTable {
 	id: number;
 	name: string;
+	stream?: StreamRef | null;
+}
+
+/** A YouTube live stream shown on a table */
+export interface StreamRef {
+	video_id: string;
+	title: string | null;
+}
+
+/** A live stream on the club's channel, as the settings page lists it */
+export interface LiveStream extends StreamRef {
+	id: number;
+	started_at: string | null;
+	/** Picked by hand; null when the table comes from the title */
+	pool_table_id: number | null;
+	/** The tables it ends up on */
+	table_ids: number[];
 }

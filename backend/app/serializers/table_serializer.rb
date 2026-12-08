@@ -11,6 +11,8 @@ module TableSerializer
       id: table.id, name: table.name, position: table.position, active: table.active,
       overlay: table.overlay_config,
       shot_clock: table.shot_clock_state,
+      # The YouTube live stream of the table (see LiveStream.for_table)
+      stream: LiveStream.for_table(table)&.as_json_for_table,
       current_match: table.current_match && MatchSerializer.call(table.current_match),
       next_match: up_next && MatchSerializer.call(up_next, fixture: false)
     }

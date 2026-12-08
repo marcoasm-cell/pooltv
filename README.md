@@ -79,6 +79,26 @@ shares the same page. Turn it off in Settings, or with `?qr=0` on the link. The 
 a QR button that shows it full screen for people around the table. The QR codes use this site's
 address; set `VITE_PUBLIC_URL` for the Android app.
 
+## YouTube live streams
+
+In Settings → *YouTube live streams* the club pastes its channel's link (or @handle). Pool TV then
+finds the channel's live streams by itself (`YoutubeLiveJob`, every minute in `config/recurring.yml`):
+it reads the channel's public feed (free) and asks the YouTube Data API which of the recent videos
+are on air. Clubs with a live match or a stream on air are checked every minute, the others every
+10 minutes; a channel with no recent video costs no quota at all.
+
+- Each stream goes to the table whose name is in its title, as a whole word ("Mesa 1 – Final" goes to
+  *Mesa 1*, not *Mesa 10*). A single stream that names no table shows on every table (one camera for
+  the room). The settings page lists what is on air and lets the club pick the table by hand.
+- On the scoring screen a whistle button opens the table's stream, to look again at a shot. Going back
+  in time works when DVR is on for the stream on YouTube.
+- The public page of a match shows its table's stream while the match is on.
+
+Set `YOUTUBE_API_KEY` (a YouTube Data API v3 key from Google Cloud; or `youtube.api_key` in the
+credentials) in the server's `.env`. Without it the page says the search is off. The free quota is
+10 000 units a day; each check that finds recent videos costs 1 unit (about 60 an hour for a club on air).
+A new stream may take a few minutes to show: the feed itself is a little behind YouTube.
+
 ## Import from the FPB
 
 Admins can copy teams, rosters and athletes from the Federação Portuguesa de Bilhar

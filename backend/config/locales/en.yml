@@ -1,5 +1,9 @@
 en:
   app_errors:
+    youtube_no_key: "Looking for YouTube live streams is not set up on the server (the API key is missing)."
+    youtube_unavailable: "YouTube is not answering. Try again later."
+    youtube_channel_not_found: "YouTube channel not found. Paste the channel's link (e.g. youtube.com/@club)."
+    youtube_no_channel: "Set the club's YouTube channel first."
     not_found: "Not found"
     fpb_unavailable: "The FPB portal is not answering. Try again later."
     fpb_unreadable: "The FPB portal answered in an unexpected format."

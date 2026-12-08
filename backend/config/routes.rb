@@ -18,6 +18,10 @@ Rails.application.routes.draw do
       end
     end
 
+    # Live streams on the club's YouTube channel, and the table each one shows
+    resources :live_streams, only: %i[index update] do
+      post :check, on: :collection
+    end
     resources :sponsors, only: %i[index create update destroy] do
       put :order, on: :collection
     end

@@ -1,5 +1,9 @@
 "pt-PT":
   app_errors:
+    youtube_no_key: "A pesquisa de diretos no YouTube não está configurada no servidor (falta a chave da API)."
+    youtube_unavailable: "O YouTube não está a responder. Tente mais tarde."
+    youtube_channel_not_found: "Canal do YouTube não encontrado. Cole o link do canal (p. ex. youtube.com/@clube)."
+    youtube_no_channel: "Indique primeiro o canal do YouTube do clube."
     not_found: "Não encontrado"
     fpb_unavailable: "O portal da FPB não está a responder. Tente mais tarde."
     fpb_unreadable: "O portal da FPB respondeu num formato inesperado."

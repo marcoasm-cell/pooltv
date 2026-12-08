@@ -25,8 +25,8 @@ class Api::PublicController < ApplicationController
 
   private
 
-  # Names of the tables, to say where a match is played
+  # Names of the tables, to say where a match is played, and their live stream
   def tables(account)
-    account.pool_tables.map { |t| { id: t.id, name: t.name } }
+    account.pool_tables.map { |t| { id: t.id, name: t.name, stream: LiveStream.for_table(t)&.as_json_for_table } }
   end
 end

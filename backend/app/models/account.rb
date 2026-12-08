@@ -29,6 +29,7 @@ class Account < ApplicationRecord
   has_many :matches, dependent: :destroy
   has_many :custom_game_types, class_name: "GameType", dependent: :destroy
   has_many :sponsors, dependent: :destroy
+  has_many :live_streams, dependent: :delete_all
 
   has_secure_token :overlay_token, length: 32
 
