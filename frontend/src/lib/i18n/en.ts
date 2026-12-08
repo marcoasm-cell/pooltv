@@ -221,7 +221,7 @@ const en: Record<Key, string> = {
 	'tournament.add': 'Add',
 	'tournament.enterToAdd': 'Enter adds {name}',
 	'tournament.noMatch': 'Nothing matches “{query}”',
-	'tournament.tablesHintOn': 'Games go to the freest table',
+	'tournament.tablesHintOn': 'Each game goes to the first free table; the rest wait until one frees up',
 	'tournament.tablesHintOff': 'Pick the tables to deal the games out automatically',
 	'tournament.back': '← Tournaments',
 	'tournament.toPoints': 'To {n} points',

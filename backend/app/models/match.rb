@@ -183,6 +183,7 @@ class Match < ApplicationRecord
               started_at: started_at || now, finished_at: ended_at || now, queue_position: nil)
       fixture&.match_started!
       fixture&.match_finished!
+      Tournament.fill_free_tables!(account)
     end
     self
   end
@@ -195,7 +196,10 @@ class Match < ApplicationRecord
     previous = pool_table
     transaction do
       update!(pool_table: table, queue_position: table && (table.queue.maximum(:queue_position).to_i + 1))
-      previous&.update!(current_match: nil) if previous && previous != table && previous.current_match_id == id
+      if previous && previous != table
+        previous.update!(current_match: nil) if previous.current_match_id == id
+        Tournament.fill_free_tables!(account)
+      end
     end
   end
 
@@ -214,10 +218,13 @@ class Match < ApplicationRecord
       raise Errors::InvalidState, I18n.t("app_errors.player_busy", player: busy.player.display_name, table: busy.match.pool_table&.name || I18n.t("app_errors.another_table"))
     end
 
+    previous = pool_table
     transaction do
       update!(pool_table: table, status: "live", started_at: Time.current, queue_position: nil, breaking_side:, reds:)
       table.update!(current_match: self)
       fixture&.match_started!
+      # Played somewhere else: the table it was given is free again
+      Tournament.fill_free_tables!(account) if previous && previous != table
     end
   end
 
@@ -302,6 +309,8 @@ class Match < ApplicationRecord
     transaction do
       update!(status: "finished", winner_side:, finished_at: Time.current)
       fixture&.match_finished!
+      # Its table is free: the next game of a tournament goes there
+      Tournament.fill_free_tables!(account)
     end
   end
 

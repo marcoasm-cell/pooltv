@@ -218,12 +218,13 @@ class Fixture < ApplicationRecord
         account: tournament.account, game_type: tournament.game_type, target: tournament.target,
         kind:, rubber_number: i + 1
       )
-      tournament.auto_assign!(match)
       next if tournament.team?
 
       match.match_players.create!(player: home_entry.player, side: "home")
       match.match_players.create!(player: away_entry.player, side: "away")
     end
+    # After the players are in, so a player is not given two tables at once
+    tournament.auto_assign_unplaced!
     matches.reset
   end
 

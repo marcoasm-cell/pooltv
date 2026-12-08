@@ -20,6 +20,7 @@ class Api::PoolTablesController < ApplicationController
 
   def update
     @table.update!(table_params)
+    Tournament.fill_free_tables!(current_account) if @table.saved_change_to_active?
     render json: TableSerializer.call(@table, admin: true)
   end
 
@@ -28,6 +29,8 @@ class Api::PoolTablesController < ApplicationController
 
     @table.update!(current_match: nil)
     @table.destroy!
+    # Its unplayed tournament games go to the other free tables
+    Tournament.fill_free_tables!(current_account)
     head :no_content
   end
 

@@ -152,24 +152,48 @@ class Tournament < ApplicationRecord
     account.pool_tables.where(id: ids, active: true).sort_by { |t| ids.index(t.id) }
   end
 
-  # Puts a new match in the queue of the chosen table with the fewest games
-  # waiting or being played (the first picked wins a tie). Nothing happens
-  # when no tables were chosen or the match already has a table.
+  # A new match gets the first free chosen table, unless matches waiting
+  # longer take them first (see auto_assign_unplaced!). Nothing happens when
+  # no tables were chosen or the match already has a table.
   def auto_assign!(match)
     return if match.pool_table_id || !match.scheduled?
 
+    auto_assign_unplaced!
+  end
+
+  # Gives the free chosen tables to the matches without a table, in the
+  # order of the draw: each match goes to the first free table, in the order
+  # the tables were picked. A table is free when nothing is being played or
+  # waiting on it, so no table holds a queue. Matches left over get a table
+  # as tables free up (Tournament.fill_free_tables!). A match whose players
+  # already have a game on a table waits, so it can start once it has one.
+  def auto_assign_unplaced!
     tables = pool_tables
     return if tables.empty?
 
-    waiting = Match.where(pool_table_id: tables.map(&:id), status: %w[scheduled live]).group(:pool_table_id).count
-    match.assign_to!(tables.min_by { |t| [ waiting[t.id].to_i, tables.index(t) ] })
+    busy = Match.where(pool_table_id: tables.map(&:id), status: %w[scheduled live]).distinct.pluck(:pool_table_id)
+    free = tables.reject { |t| busy.include?(t.id) }
+    return if free.empty?
+
+    busy_players = MatchPlayer.joins(:match).where(matches: { account_id: })
+                              .where("matches.status = 'live' OR (matches.status = 'scheduled' AND matches.pool_table_id IS NOT NULL)")
+                              .pluck(:player_id).to_set
+    Match.where(fixture_id: fixtures.select(:id), status: "scheduled", pool_table_id: nil)
+         .includes(:match_players).order(:fixture_id, :rubber_number, :id).each do |m|
+      break if free.empty?
+
+      player_ids = m.match_players.map(&:player_id)
+      next if player_ids.any? { |id| busy_players.include?(id) }
+
+      m.assign_to!(free.shift)
+      busy_players.merge(player_ids)
+    end
   end
 
-  # Gives a table to every unplayed match that has none, e.g. after the
-  # tables of a running tournament were changed
-  def auto_assign_unplaced!
-    Match.where(fixture_id: fixtures.select(:id), status: "scheduled", pool_table_id: nil)
-         .order(:fixture_id, :rubber_number, :id).each { |m| auto_assign!(m) }
+  # Some table may have freed up: every running tournament of the account
+  # gives its free tables to its next matches
+  def self.fill_free_tables!(account)
+    account.tournaments.where(status: "running").find_each(&:auto_assign_unplaced!)
   end
 
   # Archiving only hides the tournament from the list: a running one has to

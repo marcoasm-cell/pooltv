@@ -157,13 +157,14 @@ class ApiFlowTest < ActionDispatch::IntegrationTest
     tour = json
     assert_equal [ t1["id"], t2["id"] ], tour["pool_table_ids"]
 
-    3.times do |i|
+    4.times do |i|
       player = post("/api/players", params: { name: "P#{i}" }, headers: @auth) && json
       post "/api/tournaments/#{tour["id"]}/entries", params: { player_id: player["id"] }, headers: @auth
     end
     post "/api/tournaments/#{tour["id"]}/start", headers: @auth
     assert_response :success
-    assert_equal [ t1["id"], t2["id"] ].sort, Match.where.not(pool_table_id: nil).distinct.pluck(:pool_table_id).sort
+    # One game per free table
+    assert_equal [ t1["id"], t2["id"] ].sort, Match.where.not(pool_table_id: nil).pluck(:pool_table_id).sort
 
     patch "/api/tournaments/#{tour["id"]}", params: { pool_table_ids: [] }, headers: @auth, as: :json
     assert_response :success

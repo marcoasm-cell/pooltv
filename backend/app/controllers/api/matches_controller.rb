@@ -51,6 +51,7 @@ class Api::MatchesController < ApplicationController
 
     PoolTable.where(current_match_id: @match.id).update_all(current_match_id: nil)
     @match.destroy!
+    Tournament.fill_free_tables!(current_account) if @match.pool_table_id
     head :no_content
   end
 

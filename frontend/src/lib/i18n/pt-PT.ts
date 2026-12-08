@@ -220,7 +220,7 @@ const ptPT = {
 	'tournament.add': 'Adicionar',
 	'tournament.enterToAdd': 'Enter adiciona {name}',
 	'tournament.noMatch': 'Nenhum resultado para “{query}”',
-	'tournament.tablesHintOn': 'Os jogos vão para a mesa mais livre',
+	'tournament.tablesHintOn': 'Cada jogo vai para a primeira mesa livre; os restantes aguardam que uma mesa fique livre',
 	'tournament.tablesHintOff': 'Escolha as mesas para atribuir os jogos automaticamente',
 	'tournament.back': '← Torneios',
 	'tournament.toPoints': 'Até {n} pontos',
