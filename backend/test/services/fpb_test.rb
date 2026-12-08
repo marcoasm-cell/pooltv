@@ -1,4 +1,5 @@
 require "test_helper"
+require "fugit"
 
 class FpbTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
