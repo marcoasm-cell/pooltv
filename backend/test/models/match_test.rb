@@ -35,6 +35,23 @@ class MatchTest < ActiveSupport::TestCase
     assert_raises(Errors::InvalidState) { m.undo! }
   end
 
+  test "unstart takes a start back before anything is scored" do
+    m = quick_match
+    t = table
+    m.start!(table: t, breaking_side: "home")
+    m.unstart!
+    assert m.scheduled?
+    assert_nil m.started_at
+    assert_nil t.reload.current_match
+    assert_equal m, t.queue.first
+    m.start!(table: t, breaking_side: "away")
+    m.score!("home")
+    assert_raises(Errors::InvalidState) { m.unstart! }
+    m.undo!
+    m.unstart!
+    assert m.scheduled?
+  end
+
   test "points games take negative points for fouls" do
     m = quick_match(key: "straight_pool", target: 100)
     m.start!(table: table, breaking_side: "home")
@@ -206,6 +223,29 @@ class MatchTest < ActiveSupport::TestCase
     play(semis[1], "home")
     final.reload.matches.first.start!(table: table("Final"), breaking_side: "home")
     assert_raises(Errors::InvalidState) { m1.reload.set_result!(home_score: 2, away_score: 1) }
+  end
+
+  test "clearing a result lets the game be played again, until the next round starts" do
+    t = individual_tournament(4, format: "single_elimination", target: 2)
+    t.start!
+    semis = t.fixtures.where(round: 1).order(:position).to_a
+    m1 = play(semis[0], "home")
+    final = t.fixtures.find_by(round: 2)
+    assert_equal semis[0].home_entry, final.home_entry
+
+    m1.reload.clear_result!
+    assert m1.scheduled?
+    assert_nil m1.winner_side
+    assert_equal [ 0, 0 ], [ m1.home_score, m1.away_score ]
+    assert_equal "ready", semis[0].reload.status
+    assert_nil final.reload.home_entry
+    assert_raises(Errors::InvalidState) { m1.reload.clear_result! } # nothing to clear
+
+    m1 = play(semis[0], "away", on: table("Again"))
+    assert_equal semis[0].away_entry, final.reload.home_entry
+    play(semis[1], "home")
+    final.reload.matches.first.start!(table: table("Final"), breaking_side: "home")
+    assert_raises(Errors::InvalidState) { m1.reload.clear_result! }
   end
 
   test "a result set by hand can change who played" do

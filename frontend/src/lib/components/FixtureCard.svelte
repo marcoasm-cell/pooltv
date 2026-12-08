@@ -88,7 +88,14 @@
 			edit = null;
 		});
 	};
-	const tied = $derived(team && fixture.status === 'live' && (fixture.matches ?? []).every((m) => m.status === 'finished') && fixture.home_score === fixture.away_score);
+	// The game goes back to scheduled, to be played again
+	const clearResult = (m: Match) =>
+		confirm(t(m.status === 'live' ? 'fixture.confirmClearLive' : 'fixture.confirmClear')) &&
+		run(async () => {
+			await api(`/matches/${m.id}/result`, { method: 'DELETE' });
+			edit = null;
+		});
+	const tied =$derived(team && fixture.status === 'live' && (fixture.matches ?? []).every((m) => m.status === 'finished') && fixture.home_score === fixture.away_score);
 </script>
 
 <div class="card overflow-hidden text-sm" class:opacity-50={fixture.status === 'void'} class:live={fixture.status === 'live'}>
@@ -171,6 +178,9 @@
 								</div>
 							{/each}
 							<div class="flex justify-end gap-1 pt-0.5">
+								{#if m.status !== 'scheduled'}
+									<button type="button" class="mr-auto rounded px-2 py-0.5 text-xs font-semibold text-red-600 hover:bg-red-50" title={t('fixture.clearResultTitle')} onclick={() => clearResult(m)}>{t('fixture.clearResult')}</button>
+								{/if}
 								<button type="button" class="rounded px-2 py-0.5 text-xs font-semibold text-gray-500 hover:bg-gray-100" onclick={() => (edit = null)}>{t('common.cancel')}</button>
 								<button class="rounded bg-gray-950 px-2 py-0.5 text-xs font-semibold text-white hover:bg-gray-800">{t('fixture.saveResult')}</button>
 							</div>

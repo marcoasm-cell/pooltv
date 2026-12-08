@@ -183,6 +183,34 @@ class Match < ApplicationRecord
               started_at: started_at || now, finished_at: ended_at || now, queue_position: nil)
       fixture&.match_started!
       fixture&.match_finished!
+      Tournament.fill_free_tables!(account)
+    end
+    self
+  end
+
+  # Clears the result (admins) so the game can be played again: it goes back
+  # to scheduled with no score. A fixture it had decided is reopened first,
+  # which fails once what it fed has started. A game being played stays on
+  # its table, first in the queue; a finished one waits for a free table.
+  def clear_result!
+    raise Errors::InvalidState, I18n.t("app_errors.no_result") unless live? || finished?
+    raise Errors::InvalidState, I18n.t("app_errors.tournament_ended") if tournament&.ended_early
+
+    transaction do
+      lock!
+      if finished?
+        update!(status: "live", winner_side: nil, pool_table: nil)
+        fixture&.reopen_for!(self)
+      end
+      match_events.active.update_all(undone_at: Time.current)
+      table = pool_table
+      first = table && table.queue.where.not(id:).minimum(:queue_position)
+      update!(status: "scheduled", winner_side: nil, started_at: nil, finished_at: nil,
+              home_score: 0, away_score: 0, home_frame_points: 0, away_frame_points: 0,
+              queue_position: table && (first || 1) - 1)
+      PoolTable.where(current_match_id: id).find_each { |t| t.update!(current_match: nil) }
+      fixture&.match_unstarted!
+      Tournament.fill_free_tables!(account)
     end
     self
   end
@@ -195,7 +223,10 @@ class Match < ApplicationRecord
     previous = pool_table
     transaction do
       update!(pool_table: table, queue_position: table && (table.queue.maximum(:queue_position).to_i + 1))
-      previous&.update!(current_match: nil) if previous && previous != table && previous.current_match_id == id
+      if previous && previous != table
+        previous.update!(current_match: nil) if previous.current_match_id == id
+        Tournament.fill_free_tables!(account)
+      end
     end
   end
 
@@ -214,10 +245,13 @@ class Match < ApplicationRecord
       raise Errors::InvalidState, I18n.t("app_errors.player_busy", player: busy.player.display_name, table: busy.match.pool_table&.name || I18n.t("app_errors.another_table"))
     end
 
+    previous = pool_table
     transaction do
       update!(pool_table: table, status: "live", started_at: Time.current, queue_position: nil, breaking_side:, reds:)
       table.update!(current_match: self)
       fixture&.match_started!
+      # Played somewhere else: the table it was given is free again
+      Tournament.fill_free_tables!(account) if previous && previous != table
     end
   end
 
@@ -274,6 +308,26 @@ class Match < ApplicationRecord
     self
   end
 
+  # Takes back a start made by mistake: the match goes back to scheduled,
+  # first in the queue of its table. Only before anything was scored.
+  def unstart!
+    raise Errors::InvalidState, I18n.t("app_errors.match_not_live") unless live?
+    raise Errors::InvalidState, I18n.t("app_errors.tournament_ended") if tournament&.ended_early
+
+    transaction do
+      lock!
+      raise Errors::InvalidState, I18n.t("app_errors.unstart_after_score") if match_events.active.exists?
+
+      table = pool_table
+      first = table && table.queue.where.not(id:).minimum(:queue_position)
+      update!(status: "scheduled", started_at: nil, home_score: 0, away_score: 0,
+              home_frame_points: 0, away_frame_points: 0, queue_position: table && (first || 1) - 1)
+      table.update!(current_match: nil) if table && table.current_match_id == id
+      fixture&.match_unstarted!
+    end
+    self
+  end
+
   # Ends the match. Also used for concessions and referee decisions.
   def finish!(winner_side)
     raise Errors::InvalidState, I18n.t("app_errors.match_not_live") unless live?
@@ -282,6 +336,8 @@ class Match < ApplicationRecord
     transaction do
       update!(status: "finished", winner_side:, finished_at: Time.current)
       fixture&.match_finished!
+      # Its table is free: the next game of a tournament goes there
+      Tournament.fill_free_tables!(account)
     end
   end
 
