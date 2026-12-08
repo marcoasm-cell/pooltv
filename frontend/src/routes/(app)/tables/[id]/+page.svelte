@@ -8,6 +8,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
+	import ClipList from '#lib/components/ClipList.svelte';
 	import ShotClockPanel from '#lib/components/ShotClockPanel.svelte';
 	import { errorMessage, roundLabel } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
@@ -235,6 +236,18 @@
 				<span class="badge bg-gray-100 text-gray-600">{last ? t('common.final') : t('common.free')}</span>
 			{/if}
 		</div>
+		{#if table}
+			<!-- The YouTube live the table is on, where plays are cut from -->
+			<p class="mt-1 text-sm text-gray-600">
+				{#if table.live_stream}
+					{t('lives.tableOn')}
+					<a class="font-semibold underline decoration-gray-300 underline-offset-2 hover:decoration-gray-600" href="/tables?live={table.live_stream.id}#live-{table.live_stream.id}">{table.live_stream.name}</a>
+					{#if !table.live_stream.ready}<span class="text-gray-500">({t('lives.notReady')})</span>{/if}
+				{:else}
+					{t('lives.tableNone')} <a class="underline decoration-gray-300 underline-offset-2 hover:decoration-gray-600" href="/tables">{t('lives.title')}</a>
+				{/if}
+			</p>
+		{/if}
 	</div>
 	<a href="/score/{tableId}" class="btn btn-ghost btn-sm mb-1">{t('manage.scoringScreen')} ↗</a>
 </header>
@@ -448,6 +461,14 @@
 			{/each}
 		</div>
 	</details>
+{/if}
+
+{#if m?.clips?.length}
+	<!-- Plays saved from the table's YouTube live -->
+	<section class="card mb-4 p-4 sm:p-5">
+		<h2 class="mb-2 text-lg">{t('clips.title')}</h2>
+		<ClipList clips={m.clips} ondelete={(clip) => act(`/matches/${m.id}/clips/${clip.id}`, undefined, 'DELETE')} />
+	</section>
 {/if}
 
 {#if showPicker && !playing && choices.length > 1}

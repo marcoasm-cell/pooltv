@@ -15,7 +15,12 @@ module MatchSerializer
       home: side(match, "home"), away: side(match, "away"),
       fixture_id: match.fixture_id, tournament: nil, round_label: nil, team_match: nil
     }
-    return data unless fixture && match.fixture
+    return data unless fixture
+
+    # Plays cut from the table's live (left out of the short form, e.g. the
+    # matches inside a fixture or the next match of a table)
+    data[:clips] = match.match_clips.map { |c| ClipSerializer.call(c) }
+    return data unless match.fixture
 
     f = match.fixture
     t = f.tournament

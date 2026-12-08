@@ -1,121 +1,85 @@
 require "test_helper"
 
 class YoutubeTest < ActiveSupport::TestCase
-  include ActionCable::TestHelper
+  ID = "dQw4w9WgXcQ".freeze
 
-  # Answers what the test says is on air, and remembers what it was asked
-  class FakeClient
-    attr_accessor :feed_videos, :live
-    attr_reader :asked
-
-    def initialize
-      @feed_videos = []
-      @live = []
-      @asked = []
-    end
-
-    def feed(_channel_id) = feed_videos.map { { id: _1, published: 1.hour.ago } }
-
-    def live_videos(ids)
-      @asked << ids
-      live.select { ids.include?(_1[:id]) }
-    end
-  end
-
-  setup do
-    account.update!(youtube_channel_id: "UC#{"x" * 22}")
-    @client = FakeClient.new
-  end
-
-  def check! = Youtube::LiveChecker.new(account, client: @client).check!
-  def on_air(*videos) = (@client.feed_videos = videos.map(&:first)) && (@client.live = videos.map { |id, title| { id:, title:, started_at: 1.minute.ago } })
-
-  test "reads the channel input" do
-    id = "UC#{"a" * 22}"
-    assert_equal [ :id, id ], Youtube::Client.parse_channel_input("https://www.youtube.com/channel/#{id}")
-    assert_equal [ :handle, "@clube.bilhar" ], Youtube::Client.parse_channel_input("https://youtube.com/@clube.bilhar/streams")
-    assert_equal [ :handle, "@clube" ], Youtube::Client.parse_channel_input(" @clube ")
-    assert_equal [ :handle, "@clube" ], Youtube::Client.parse_channel_input("clube")
-    assert_nil Youtube::Client.parse_channel_input("https://example.com/x y")
-  end
-
-  test "parses the feed and keeps only what is on air" do
-    feed = Youtube::Client.parse_feed(file_fixture("youtube/feed.xml").read)
-    assert_equal %w[live1 old1], feed.pluck(:id)
-    assert_equal Time.utc(2026, 12, 8, 20), feed.first[:published]
-
-    lives = Youtube::Client.parse_live_videos(JSON.parse(file_fixture("youtube/videos.json").read))
-    assert_equal [ { id: "live1", title: "Mesa 1 - Torneio", started_at: Time.utc(2026, 12, 8, 20, 1) } ], lives
-  end
-
-  test "a stream goes to the table named in its title, as a whole word" do
-    t1 = table("Mesa 1")
-    t10 = table("Mesa 10")
-    on_air([ "a", "MESA 10 · Final" ], [ "b", "Torneio - mesa 1" ])
-    assert check!
-
-    assert_equal "b", LiveStream.for_table(t1).video_id
-    assert_equal "a", LiveStream.for_table(t10).video_id
-  end
-
-  test "the only stream that names no table shows on every table without its own" do
-    t1 = table("Mesa 1")
-    t2 = table("Mesa 2")
-    on_air([ "room", "Noite de pool" ])
-    check!
-    assert_equal "room", LiveStream.for_table(t1).video_id
-    assert_equal "room", LiveStream.for_table(t2).video_id
-
-    # Two such streams: no way to know which is which, until one is picked by hand
-    on_air([ "room", "Noite de pool" ], [ "other", "Outra câmara" ])
-    check!
-    assert_nil LiveStream.for_table(t1)
-    account.live_streams.find_by!(video_id: "other").update!(pool_table: t2)
-    assert_equal "other", LiveStream.for_table(t2).video_id
-    assert_equal "room", LiveStream.for_table(t1).video_id
-  end
-
-  test "a stream that ends is removed and the tables are told" do
-    t1 = table("Mesa 1")
-    on_air([ "a", "Mesa 1" ])
-    assert_broadcasts("table:#{t1.id}", 1) { check! }
-
-    # Nothing changed: nothing is sent; a live one is asked about even when off the feed
-    @client.feed_videos = []
-    assert_no_broadcasts("table:#{t1.id}") { assert_not check! }
-    assert_equal [ "a" ], @client.asked.last
-
-    @client.live = []
-    assert_broadcasts("table:#{t1.id}", 1) { assert check! }
-    assert_nil LiveStream.for_table(t1)
-    assert_equal 0, account.live_streams.count
-  end
-
-  test "old videos are not asked about, so a quiet channel costs no quota" do
-    @client.define_singleton_method(:feed) { |_| [ { id: "old", published: 1.month.ago } ] }
-    check!
-    assert_equal [ [] ], @client.asked
-    assert account.reload.youtube_checked_at
-  end
-
-  test "the job checks busy clubs every minute and quiet ones every 10" do
+  def with_key(key)
     original = ENV["YOUTUBE_API_KEY"]
-    ENV["YOUTUBE_API_KEY"] = "test"
-    on_air([ "a", "Mesa 1" ])
-    YoutubeLiveJob.perform_now(client: @client)
-    assert_equal 1, @client.asked.size
-
-    account.update_columns(youtube_checked_at: 2.minutes.ago)
-    YoutubeLiveJob.perform_now(client: @client) # on air: busy
-    assert_equal 2, @client.asked.size
-
-    @client.live = []
-    account.update_columns(youtube_checked_at: 2.minutes.ago)
-    YoutubeLiveJob.perform_now(client: @client)
-    account.update_columns(youtube_checked_at: 2.minutes.ago)
-    YoutubeLiveJob.perform_now(client: @client) # nothing on air, nothing played: waits
-    assert_equal 3, @client.asked.size
+    ENV["YOUTUBE_API_KEY"] = key
+    yield
   ensure
     ENV["YOUTUBE_API_KEY"] = original
+  end
+
+  test "finds the video id in every kind of link" do
+    [
+      "https://www.youtube.com/watch?v=#{ID}",
+      "https://youtube.com/watch?feature=share&v=#{ID}&t=42s",
+      "https://m.youtube.com/watch?v=#{ID}",
+      "https://youtu.be/#{ID}?si=abc",
+      "https://www.youtube.com/live/#{ID}?feature=shared",
+      "https://www.youtube.com/shorts/#{ID}",
+      "https://www.youtube.com/embed/#{ID}?start=10",
+      "https://www.youtube-nocookie.com/embed/#{ID}",
+      "youtube.com/live/#{ID}",
+      " #{ID} "
+    ].each { |url| assert_equal ID, Youtube::Client.video_id_from(url), url }
+  end
+
+  test "anything else has no video id" do
+    [ nil, "", "abc", "https://example.com/watch?v=#{ID}", "https://www.youtube.com/@clube",
+      "https://www.youtube.com/watch?v=short", "#{ID}x" ].each do |url|
+      assert_nil Youtube::Client.video_id_from(url), url.inspect
+    end
+  end
+
+  # Answers with a saved body instead of asking YouTube (nil: YouTube failed),
+  # and remembers what it was asked
+  class FakeClient < Youtube::Client
+    attr_reader :asked
+
+    def initialize(body) = @body = body
+
+    private
+
+    def get(uri)
+      @asked = uri
+      @body
+    end
+  end
+
+  test "reads the start and end of a live" do
+    body = {
+      items: [ { id: ID, snippet: { title: "Mesas 1 e 2" },
+                 liveStreamingDetails: { actualStartTime: "2026-12-08T20:01:00Z", actualEndTime: "2026-12-08T23:00:00Z" } } ]
+    }.to_json
+    client = FakeClient.new(body)
+    with_key("secret") do
+      details = client.live_details(ID)
+      assert_equal({ title: "Mesas 1 e 2", actual_start_time: Time.utc(2026, 12, 8, 20, 1), actual_end_time: Time.utc(2026, 12, 8, 23) }, details)
+    end
+    assert_equal "www.googleapis.com", client.asked.host
+    assert_equal "/youtube/v3/videos", client.asked.path
+    assert_equal({ "part" => "snippet,liveStreamingDetails", "id" => ID, "key" => "secret" }, URI.decode_www_form(client.asked.query).to_h)
+  end
+
+  test "a live not on air yet has no times" do
+    data = { "items" => [ { "snippet" => { "title" => "Logo à noite" }, "liveStreamingDetails" => { "scheduledStartTime" => "2026-12-09T20:00:00Z" } } ] }
+    assert_equal({ title: "Logo à noite", actual_start_time: nil, actual_end_time: nil }, Youtube::Client.parse_live_details(data))
+    assert_nil Youtube::Client.parse_live_details({ "items" => [] })
+  end
+
+  test "no key, or YouTube failing, is nil instead of an error" do
+    client = FakeClient.new("{}")
+    with_key(nil) do
+      assert_not Youtube::Client.configured?
+      assert_nil client.live_details(ID)
+      assert_nil client.asked, "no request without a key"
+    end
+    with_key("secret") do
+      assert_nil FakeClient.new(nil).live_details(ID)
+      assert_nil FakeClient.new("<html>quota</html>").live_details(ID)
+      assert_nil FakeClient.new({ items: [] }.to_json).live_details(ID)
+    end
   end
 end

@@ -119,6 +119,53 @@ export interface Match {
 		home: TeamSide;
 		away: TeamSide;
 	} | null;
+	/** Plays cut from the table's YouTube live (not in the short form of a match, e.g. inside a fixture) */
+	clips?: MatchClip[];
+}
+
+/** A play of a match: a stretch of a YouTube video (no video is kept) */
+export interface MatchClip {
+	id: number;
+	title: string | null;
+	youtube_video_id: string;
+	start_seconds: number;
+	end_seconds: number;
+	/** auto: cut when a rack was won (Settings → auto clips) */
+	source: 'manual' | 'auto';
+	created_at: string;
+}
+
+/** A play on a tournament's public page, with the match it is from */
+export interface TournamentClip extends MatchClip {
+	match: { id: number; public_token: string; home: string; away: string };
+}
+
+/** A YouTube live of the club; one live may show several tables */
+export interface LiveStream {
+	id: number;
+	name: string;
+	youtube_video_id: string;
+	url: string;
+	/** When it really started on YouTube: clips are worked out from it */
+	started_at: string | null;
+	/** Seconds the live runs behind the room */
+	delay_seconds: number;
+	ended_at: string | null;
+	/** Started and not ended: clips can be cut */
+	ready: boolean;
+	pool_table_ids: number[];
+	/** Only in the answer to refresh: false when YouTube did not answer (no API key, or it failed) */
+	youtube_answered?: boolean;
+}
+
+/** What is sent to create or change a live */
+export interface LiveStreamInput {
+	name?: string;
+	url: string;
+	started_at?: string | null;
+	delay_seconds?: number;
+	ended_at?: string | null;
+	pool_table_ids: number[];
 }
 
 export interface OverlayConfig {
@@ -131,6 +178,8 @@ export interface OverlayConfig {
 	show_qr: boolean;
 	/** The club's theme colour, "#rrggbb": the accent of the overlays */
 	theme_color: string;
+	/** A play saved on each rack won, from the table's YouTube live (club setting) */
+	auto_clips?: boolean;
 	visible?: boolean | string;
 }
 
@@ -171,8 +220,8 @@ export interface PoolTable {
 	active: boolean;
 	overlay: OverlayConfig;
 	shot_clock: ShotClockState;
-	/** The table's live stream on the club's YouTube channel, if it is on air */
-	stream?: StreamRef | null;
+	/** The YouTube live the table is on (signed-in only); ready: clips can be saved */
+	live_stream?: { id: number; name: string; ready: boolean } | null;
 	overlay_token?: string;
 	current_match: Match | null;
 	/** players_hidden: a team match rubber whose player names stay off the overlays; team_names then come along */
@@ -282,29 +331,11 @@ export interface Account {
 	theme_color?: string;
 	overlay_settings?: OverlayConfig;
 	overlay_token?: string | null;
-	/** The club's YouTube channel, where live streams are looked for */
-	youtube?: { channel_id: string | null; channel_name: string | null; checked_at: string | null; configured: boolean };
 }
 
-/** What a public page knows of the club's tables: their names */
+/** What a public page knows of the club's tables: their names, and the YouTube live on air */
 export interface PublicTable {
 	id: number;
 	name: string;
-	stream?: StreamRef | null;
-}
-
-/** A YouTube live stream shown on a table */
-export interface StreamRef {
-	video_id: string;
-	title: string | null;
-}
-
-/** A live stream on the club's channel, as the settings page lists it */
-export interface LiveStream extends StreamRef {
-	id: number;
-	started_at: string | null;
-	/** Picked by hand; null when the table comes from the title */
-	pool_table_id: number | null;
-	/** The tables it ends up on */
-	table_ids: number[];
+	stream?: { video_id: string; title: string | null } | null;
 }

@@ -1,9 +1,8 @@
 en:
   app_errors:
-    youtube_no_key: "Looking for YouTube live streams is not set up on the server (the API key is missing)."
-    youtube_unavailable: "YouTube is not answering. Try again later."
-    youtube_channel_not_found: "YouTube channel not found. Paste the channel's link (e.g. youtube.com/@club)."
-    youtube_no_channel: "Set the club's YouTube channel first."
+    youtube_invalid_url: "That is not a YouTube video link."
+    clip_no_live: "This table is not on a YouTube live."
+    clip_live_not_ready: "The table's YouTube live has not started yet, or has ended."
     not_found: "Not found"
     fpb_unavailable: "The FPB portal is not answering. Try again later."
     fpb_unreadable: "The FPB portal answered in an unexpected format."
@@ -117,6 +116,14 @@ en:
         match:
           attributes:
             pool_table:
+              other_account: "belongs to another account"
+        live_stream:
+          attributes:
+            pool_tables:
+              other_account: "belong to another account"
+        pool_table:
+          attributes:
+            live_stream:
               other_account: "belongs to another account"
         tournament:
           attributes:

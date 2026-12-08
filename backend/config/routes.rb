@@ -18,9 +18,9 @@ Rails.application.routes.draw do
       end
     end
 
-    # Live streams on the club's YouTube channel, and the table each one shows
-    resources :live_streams, only: %i[index update] do
-      post :check, on: :collection
+    # The club's YouTube lives, and the tables each one shows
+    resources :live_streams, only: %i[index create update destroy] do
+      post :refresh, on: :member
     end
     resources :sponsors, only: %i[index create update destroy] do
       put :order, on: :collection
@@ -70,6 +70,9 @@ Rails.application.routes.draw do
         post :undo
         post :unstart
         post :finish
+        # Plays cut from the live of the match's table
+        post :clip
+        delete "clips/:clip_id", action: :destroy_clip
       end
     end
 

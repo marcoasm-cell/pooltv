@@ -21,7 +21,7 @@ services:
       POOL_TV_DATABASE_PASSWORD: ${DB_PASSWORD}
       PGHOST: db                 # config/database.yml has no host for production
       SOLID_QUEUE_IN_PUMA: "1"   # runs background jobs (FpbPhotosJob) inside Puma
-      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}  # YouTube Data API v3 key: finds the clubs' live streams
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}  # YouTube Data API v3 key: start/end times of the clubs' lives (clips)
     ports:
       - "127.0.0.1:3010:3000"    # host port 3010 -> container 3000; only nginx can reach it
     volumes:

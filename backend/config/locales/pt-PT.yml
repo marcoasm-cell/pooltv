@@ -1,9 +1,8 @@
 "pt-PT":
   app_errors:
-    youtube_no_key: "A pesquisa de diretos no YouTube não está configurada no servidor (falta a chave da API)."
-    youtube_unavailable: "O YouTube não está a responder. Tente mais tarde."
-    youtube_channel_not_found: "Canal do YouTube não encontrado. Cole o link do canal (p. ex. youtube.com/@clube)."
-    youtube_no_channel: "Indique primeiro o canal do YouTube do clube."
+    youtube_invalid_url: "Isso não é um link de um vídeo do YouTube."
+    clip_no_live: "Esta mesa não está associada a um live do YouTube."
+    clip_live_not_ready: "O live do YouTube desta mesa ainda não começou ou já terminou."
     not_found: "Não encontrado"
     fpb_unavailable: "O portal da FPB não está a responder. Tente mais tarde."
     fpb_unreadable: "O portal da FPB respondeu num formato inesperado."
@@ -130,6 +129,12 @@
     bracket: "Quadro"
     breaking_side: "Lado que sai"
     winner_side: "Vencedor"
+    pool_tables: "Mesas"
+    live_stream: "Live"
+    youtube_video_id: "Vídeo do YouTube"
+    delay_seconds: "Atraso"
+    start_seconds: "Início"
+    end_seconds: "Fim"
   activerecord:
     models:
       account: "Clube"
@@ -143,6 +148,8 @@
       entry: "Inscrição"
       fixture: "Confronto"
       sponsor: "Patrocinador"
+      live_stream: "Live"
+      match_clip: "Jogada"
     errors:
       messages:
         record_invalid: "A validação falhou: %{errors}"
@@ -163,6 +170,14 @@
         match:
           attributes:
             pool_table:
+              other_account: "pertence a outro clube"
+        live_stream:
+          attributes:
+            pool_tables:
+              other_account: "pertencem a outro clube"
+        pool_table:
+          attributes:
+            live_stream:
               other_account: "pertence a outro clube"
         tournament:
           attributes:

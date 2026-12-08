@@ -50,4 +50,14 @@
 			{t('settings.showQr')}
 		</label>
 	</section>
+
+	<section class="card mt-4 p-6">
+		<h2 class="mb-2 text-lg">{t('clips.title')}</h2>
+		<label class="flex items-center gap-2 text-sm">
+			<input type="checkbox" checked={!!o.auto_clips}
+				onchange={(e) => saveOverlay({ auto_clips: e.currentTarget.checked })} />
+			{t('settings.autoClips')}
+		</label>
+		<p class="mt-2 text-xs text-gray-500">{t('settings.autoClipsHelp')}</p>
+	</section>
 {/if}

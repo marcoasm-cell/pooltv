@@ -4,11 +4,13 @@ class PoolTable < ApplicationRecord
   belongs_to :account
   belongs_to :current_match, class_name: "Match", optional: true
   has_many :matches, dependent: :nullify
-  has_many :live_streams, dependent: :nullify
+  # The YouTube live showing it, if any (one live may show several tables)
+  belongs_to :live_stream, optional: true
 
   has_secure_token :overlay_token, length: 32
 
   validates :name, presence: true
+  validate :live_stream_same_account
 
   after_commit :broadcast, on: %i[create update]
 
@@ -27,5 +29,11 @@ class PoolTable < ApplicationRecord
 
   def broadcast
     Broadcaster.table(self)
+  end
+
+  private
+
+  def live_stream_same_account
+    errors.add(:live_stream, :other_account) if live_stream && live_stream.account_id != account_id
   end
 end

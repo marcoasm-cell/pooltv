@@ -90,10 +90,12 @@ module Broadcaster
     PoolTable.where(current_match_id: fixture.matches.select(:id))
   end
 
+  # The table's live goes to the account's clients only (the scoring screen
+  # shows the clip button with it), not to the table's overlay
   def send_table(table)
-    payload = { type: "table", table: TableSerializer.call(table) }
-    ActionCable.server.broadcast(table.broadcast_stream, payload)
-    ActionCable.server.broadcast("account:#{table.account_id}", payload)
+    data = TableSerializer.call(table, live: true)
+    ActionCable.server.broadcast(table.broadcast_stream, { type: "table", table: data.except(:live_stream) })
+    ActionCable.server.broadcast("account:#{table.account_id}", { type: "table", table: data })
   end
 
   def send_match(match)

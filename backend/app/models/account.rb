@@ -14,8 +14,12 @@ class Account < ApplicationRecord
     # QR code to the public page of the match or tournament on the overlays
     "show_qr" => true,
     # The club's theme colour: the accent of the overlays (bars, highlights), "#rrggbb"
-    "theme_color" => "#f8c045"
+    "theme_color" => "#f8c045",
+    # A clip of each rack won, cut from the live of the table (see MatchClip)
+    "auto_clips" => false
   }.freeze
+  # Settings of the club alone, that a table cannot change
+  ACCOUNT_ONLY_SETTINGS = %w[theme_color auto_clips].freeze
 
   include HasLogo
 
@@ -29,7 +33,7 @@ class Account < ApplicationRecord
   has_many :matches, dependent: :destroy
   has_many :custom_game_types, class_name: "GameType", dependent: :destroy
   has_many :sponsors, dependent: :destroy
-  has_many :live_streams, dependent: :delete_all
+  has_many :live_streams, dependent: :destroy
 
   has_secure_token :overlay_token, length: 32
 

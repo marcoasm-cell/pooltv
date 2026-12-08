@@ -19,6 +19,8 @@ class Match < ApplicationRecord
   has_many :match_players, -> { order(:position, :id) }, dependent: :destroy
   has_many :players, through: :match_players
   has_many :match_events, -> { order(:id) }, dependent: :destroy
+  # Plays cut from the live of its table (see MatchClip)
+  has_many :match_clips, -> { order(:start_seconds) }, dependent: :destroy
 
   # Key of the public page where anyone follows the match (/m/<token>)
   has_secure_token :public_token
@@ -33,7 +35,8 @@ class Match < ApplicationRecord
     # objects (from after_commit), and an association loaded here that the
     # caller reads later would be stale (e.g. fixture.matches, which the
     # serializer only counts, or tournament.fixtures, read for some brackets)
-    { fixture: [ :tournament, { home_entry: %i[team player] }, { away_entry: %i[team player] } ] }
+    { fixture: [ :tournament, { home_entry: %i[team player] }, { away_entry: %i[team player] } ] },
+    :match_clips
   ].freeze
 
   def self.preload_for_serializer(matches, associations = SERIALIZER_PRELOAD)
@@ -272,12 +275,13 @@ class Match < ApplicationRecord
 
     transaction do
       lock!
-      match_events.create!(side:, points:, user:, breaking_side_before: breaking_side,
-                           home_frame_points_before: home_frame_points, away_frame_points_before: away_frame_points)
+      event = match_events.create!(side:, points:, user:, breaking_side_before: breaking_side,
+                                   home_frame_points_before: home_frame_points, away_frame_points_before: away_frame_points)
       self["#{side}_score"] += points
       self.breaking_side = next_breaker(side) unless points_mode?
       self.home_frame_points = self.away_frame_points = 0
       save!
+      MatchClip.auto_for(self, event)
       finish!(side) if score(side) >= target
     end
     self
@@ -303,6 +307,9 @@ class Match < ApplicationRecord
         self.away_frame_points = event.away_frame_points_before || 0
       end
       event.update!(undone_at: Time.current)
+      # The rack it was cut for is gone
+      clips = match_clips.where(match_event: event, source: "auto").to_a
+      match_clips.destroy(*clips) if clips.any?
       save!
     end
     self

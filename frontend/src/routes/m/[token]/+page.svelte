@@ -8,6 +8,7 @@
 	import type { LiveStatus } from '#lib/cable.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { matchCaption, raceLabel, teamTargetLabel } from '#lib/overlay/state.svelte.ts';
+	import ClipList from '#lib/components/ClipList.svelte';
 	import YoutubeLive from '#lib/components/YoutubeLive.svelte';
 	import Avatar from '#lib/public/Avatar.svelte';
 	import { follow } from '#lib/public/follow.ts';
@@ -122,6 +123,13 @@
 					</div>
 				{/each}
 			</section>
+
+			{#if match.clips?.length}
+				<section class="card mt-4 px-4 py-3">
+					<h2 class="eyebrow mb-1 px-1">{t('clips.title')}</h2>
+					<ClipList clips={match.clips} />
+				</section>
+			{/if}
 
 			{#if match.tournament?.public_token}
 				<a href="/t/{match.tournament.public_token}" class="card mt-4 flex items-center gap-3 px-5 py-4 transition hover:border-gray-400">

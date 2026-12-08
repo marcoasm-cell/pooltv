@@ -22,9 +22,6 @@ class ApplicationController < ActionController::API
   rescue_from Errors::InvalidState, ArgumentError do |e|
     render json: { error: e.message }, status: :unprocessable_content
   end
-  rescue_from Errors::YoutubeUnavailable do |e|
-    render json: { error: e.message }, status: :bad_gateway
-  end
   rescue_from Errors::FpbUnavailable do |e|
     render json: { error: e.message }, status: :bad_gateway
   end

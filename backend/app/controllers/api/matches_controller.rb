@@ -5,7 +5,7 @@ class Api::MatchesController < ApplicationController
   before_action :set_match, except: %i[index create]
 
   def index
-    matches = current_account.matches.includes(:game_type, match_players: :player, fixture: :tournament)
+    matches = current_account.matches.includes(:game_type, :match_clips, match_players: :player, fixture: :tournament)
     matches = matches.where(status: params[:status].split(",")) if params[:status].present?
     matches = matches.where(pool_table_id: params[:pool_table_id]) if params.key?(:pool_table_id)
     # One tournament or several (tournament_id=1,2)
@@ -105,6 +105,25 @@ class Api::MatchesController < ApplicationController
   def finish
     @match.finish!(params.require(:winner_side))
     render json: MatchSerializer.call(@match)
+  end
+
+  # Saves what just happened on the table: { title?, before_seconds = 30, after_seconds = 5 }
+  # A stretch of the table's YouTube live; 422 when the table is on no live,
+  # or on one that has not started or has ended.
+  def clip
+    before = (params[:before_seconds].presence || MatchClip::BEFORE).to_i.clamp(0, 600)
+    after = (params[:after_seconds].presence || MatchClip::AFTER).to_i.clamp(0, 600)
+    clip = MatchClip.cut!(@match, before:, after:, user: current_user, title: params[:title].to_s.strip.presence)
+    # The public page and the scoring screen get it with the match
+    Broadcaster.match(@match)
+    render json: ClipSerializer.call(clip), status: :created
+  end
+
+  def destroy_clip
+    clip = @match.match_clips.find(params[:clip_id])
+    @match.match_clips.destroy(clip)
+    Broadcaster.match(@match)
+    head :no_content
   end
 
   # Result set by hand (admins): { home_score, away_score, home: [ids], away: [ids] }

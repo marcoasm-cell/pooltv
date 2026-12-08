@@ -4,6 +4,7 @@
 	import { errorMessage, overlayUrl } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import type { Account, PoolTable } from '#lib/types.ts';
+	import LiveStreams from './LiveStreams.svelte';
 
 	let tables = $state<PoolTable[]>([]);
 	let account = $state<Account | null>(null);
@@ -131,6 +132,9 @@
 					<button class="btn btn-ghost btn-sm" onclick={() => startEdit(table)}>{t('tables.edit')}</button>
 					<a class="btn btn-dark btn-sm" href="/tables/{table.id}">{t('manage.open')}</a>
 				{/if}
+				{#if table.live_stream}
+					<span class="badge bg-gray-100 text-gray-600" title={t('lives.title')}>▶ {table.live_stream.name}</span>
+				{/if}
 				<div class="ml-auto flex flex-wrap items-center gap-1 text-sm text-gray-600">
 					<span class="mr-2 flex overflow-hidden rounded-md ring-1 ring-gray-200">
 						<button class="px-2 py-0.5 hover:bg-gray-100 disabled:opacity-30" disabled={i === 0} onclick={() => move(i, -1)} aria-label={t('common.moveUp')}>↑</button>
@@ -152,3 +156,5 @@
 	<input class="field flex-1" placeholder={t('tables.newPh')} bind:value={newName} required />
 	<button class="btn btn-primary">{t('tables.add')}</button>
 </form>
+
+<LiveStreams {tables} onchange={load} />

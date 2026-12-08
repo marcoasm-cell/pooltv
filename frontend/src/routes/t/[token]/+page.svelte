@@ -12,19 +12,23 @@
 	import { follow } from '#lib/public/follow.ts';
 	import MatchRow from '#lib/public/MatchRow.svelte';
 	import Shell from '#lib/public/Shell.svelte';
-	import type { Branding, Fixture, Match, PublicTable, Tournament } from '#lib/types.ts';
+	import ClipList from '#lib/components/ClipList.svelte';
+	import type { Branding, Fixture, Match, PublicTable, Tournament, TournamentClip } from '#lib/types.ts';
 
 	const token = $derived(page.params.token!);
 	let tour = $state<Tournament | null>(null);
 	let branding = $state<Branding | null>(null);
 	let tables = $state<PublicTable[]>([]);
+	// The latest plays of the tournament's games
+	let clips = $state<TournamentClip[]>([]);
 	let error = $state('');
 	let status = $state<LiveStatus>('connecting');
 
 	async function load() {
 		try {
-			const data = await api<{ tournament: Tournament; branding: Branding; tables: PublicTable[] }>(`/public/tournaments/${token}`, { auth: false });
+			const data = await api<{ tournament: Tournament; branding: Branding; tables: PublicTable[]; clips?: TournamentClip[] }>(`/public/tournaments/${token}`, { auth: false });
 			({ tournament: tour, branding, tables } = data);
+			clips = data.clips ?? [];
 			error = '';
 		} catch (e) {
 			error = (e as Error).message;
@@ -221,6 +225,15 @@
 					</div>
 				</section>
 			{/if}
+		{/if}
+
+		{#if clips.length}
+			<section class="mt-8">
+				<h2 class="eyebrow mb-3">{t('clips.title')}</h2>
+				<div class="card px-4 py-2">
+					<ClipList clips={clips.map((c) => ({ ...c, caption: `${c.match.home} ${t('common.vs')} ${c.match.away}` }))} />
+				</div>
+			</section>
 		{/if}
 	{:else}
 		<p class="text-gray-500">{t('common.loading')}</p>

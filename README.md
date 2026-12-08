@@ -96,25 +96,33 @@ shares the same page. Turn it off in Settings, or with `?qr=0` on the link. The 
 a QR button that shows it full screen for people around the table. The QR codes use this site's
 address; set `VITE_PUBLIC_URL` for the Android app.
 
-## YouTube live streams
+## Jogadas (clips do YouTube)
 
-In Settings → *YouTube live streams* the club pastes its channel's link (or @handle). Pool TV then
-finds the channel's live streams by itself (`YoutubeLiveJob`, every minute in `config/recurring.yml`):
-it reads the channel's public feed (free) and asks the YouTube Data API which of the recent videos
-are on air. Clubs with a live match or a stream on air are checked every minute, the others every
-10 minutes; a channel with no recent video costs no quota at all.
+A play ("jogada") is a stretch of a YouTube live: Pool TV keeps no video, only the video's id and the
+start and end second. The public pages play it in YouTube's embedded player
+(`youtube-nocookie.com/embed/<id>?start=…&end=…`).
 
-- Each stream goes to the table whose name is in its title, as a whole word ("Mesa 1 – Final" goes to
-  *Mesa 1*, not *Mesa 10*). A single stream that names no table shows on every table (one camera for
-  the room). The settings page lists what is on air and lets the club pick the table by hand.
-- On the scoring screen a whistle button opens the table's stream, to look again at a shot. Going back
-  in time works when DVR is on for the stream on YouTube.
-- The public page of a match shows its table's stream while the match is on.
+1. **Create a live** in *Tables & OBS* → *YouTube lives*: paste the live's link (any form: `watch?v=`,
+   `youtu.be/`, `/live/`, …) and tick the tables it shows. One live may show several tables (a camera on
+   tables 1 and 2), or each table may have its own. A table is on one live at most: ticking it on another
+   live moves it there.
+2. **Start time.** Clips are worked out from the moment the live really started. With the API key it
+   comes from YouTube; otherwise type it. A live registered before going on air gets it later with
+   *Update from YouTube*, which also marks the live as ended when YouTube says so.
+3. **Delay.** A live runs some seconds behind the room. If the clips start late or early, set the delay
+   (seconds) on the live: it is taken off every clip cut from then on.
+4. **Saving a play.** On the scoring screen the scissors button (shown while the match is played and
+   its table's live has started) saves the last 30 seconds and the next 5. With *Create plays
+   automatically on each rack* in Settings, every rack won is saved too (undoing the rack deletes it).
+   The match's and the tournament's public pages list the plays.
 
-Set `YOUTUBE_API_KEY` (a YouTube Data API v3 key from Google Cloud; or `youtube.api_key` in the
-credentials) in the server's `.env`. Without it the page says the search is off. The free quota is
-10 000 units a day; each check that finds recent videos costs 1 unit (about 60 an hour for a club on air).
-A new stream may take a few minutes to show: the feed itself is a little behind YouTube.
+Set `YOUTUBE_API_KEY` (a YouTube Data API v3 key from Google Cloud) in the server's `.env`; each look-up
+costs 1 unit of the free 10 000 a day. Without it everything still works, with the start time typed by hand.
+
+Clips only play while the video is **public or unlisted**, and reliably only **once the live has
+ended**: during the live, YouTube may not let the player go back that far (it depends on DVR), and the
+recording can take a while to be ready after it ends. A clip keeps its own copy of the video id, so it
+still plays after the live is changed or deleted in Pool TV.
 
 ## Import from the FPB
 

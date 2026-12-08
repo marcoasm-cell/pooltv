@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -20,9 +20,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
     t.jsonb "overlay_settings", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.string "youtube_channel_id"
-    t.string "youtube_channel_name"
-    t.datetime "youtube_checked_at"
     t.index ["overlay_token"], name: "index_accounts_on_overlay_token", unique: true
   end
 
@@ -114,15 +111,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
 
   create_table "live_streams", force: :cascade do |t|
     t.bigint "account_id", null: false
-    t.bigint "pool_table_id"
-    t.string "video_id", null: false
-    t.string "title"
+    t.string "name", null: false
+    t.string "youtube_video_id", null: false
     t.datetime "started_at"
+    t.integer "delay_seconds", default: 0, null: false
+    t.datetime "ended_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["account_id", "video_id"], name: "index_live_streams_on_account_id_and_video_id", unique: true
     t.index ["account_id"], name: "index_live_streams_on_account_id"
-    t.index ["pool_table_id"], name: "index_live_streams_on_pool_table_id"
+  end
+
+  create_table "match_clips", force: :cascade do |t|
+    t.bigint "match_id", null: false
+    t.bigint "live_stream_id"
+    t.bigint "match_event_id"
+    t.bigint "user_id"
+    t.string "youtube_video_id", null: false
+    t.integer "start_seconds", null: false
+    t.integer "end_seconds", null: false
+    t.string "title"
+    t.string "source", default: "manual", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["live_stream_id"], name: "index_match_clips_on_live_stream_id"
+    t.index ["match_event_id"], name: "index_match_clips_on_match_event_id"
+    t.index ["match_id"], name: "index_match_clips_on_match_id"
+    t.index ["user_id"], name: "index_match_clips_on_user_id"
   end
 
   create_table "match_events", force: :cascade do |t|
@@ -210,8 +224,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
     t.datetime "updated_at", null: false
     t.bigint "current_match_id"
     t.jsonb "shot_clock", default: {}, null: false
+    t.bigint "live_stream_id"
     t.index ["account_id"], name: "index_pool_tables_on_account_id"
     t.index ["current_match_id"], name: "index_pool_tables_on_current_match_id"
+    t.index ["live_stream_id"], name: "index_pool_tables_on_live_stream_id"
     t.index ["overlay_token"], name: "index_pool_tables_on_overlay_token", unique: true
   end
 
@@ -313,7 +329,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
   add_foreign_key "fixtures", "tournaments"
   add_foreign_key "game_types", "accounts"
   add_foreign_key "live_streams", "accounts"
-  add_foreign_key "live_streams", "pool_tables", on_delete: :nullify
+  add_foreign_key "match_clips", "live_streams", on_delete: :nullify
+  add_foreign_key "match_clips", "match_events", on_delete: :nullify
+  add_foreign_key "match_clips", "matches"
+  add_foreign_key "match_clips", "users", on_delete: :nullify
   add_foreign_key "match_events", "matches"
   add_foreign_key "match_events", "users"
   add_foreign_key "match_players", "matches"
@@ -324,6 +343,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
   add_foreign_key "matches", "pool_tables"
   add_foreign_key "players", "accounts"
   add_foreign_key "pool_tables", "accounts"
+  add_foreign_key "pool_tables", "live_streams", on_delete: :nullify
   add_foreign_key "pool_tables", "matches", column: "current_match_id"
   add_foreign_key "sessions", "accounts", on_delete: :nullify
   add_foreign_key "sessions", "users"
