@@ -1,0 +1,8 @@
+{
+	"appId": "me.pooltv.app",
+	"appName": "Pool TV",
+	"webDir": "build",
+	"android": {
+		"path": "../android"
+	}
+}

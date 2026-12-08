@@ -68,6 +68,7 @@ const ptPT = {
 	'login.welcome': 'Bem-vindo de volta',
 	'login.signIn': 'Entrar',
 	'login.newClub': 'Quer criar uma conta para o seu clube? Contacte',
+	'login.androidApp': 'Descarregar a app para Android',
 
 	'dashboard.eyebrow': 'Hoje no clube',
 	'dashboard.title': 'Mesas ao vivo',

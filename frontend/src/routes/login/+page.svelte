@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Capacitor } from '@capacitor/core';
 	import { goto } from '$app/navigation';
 	import { api } from '#lib/api.ts';
 	import Brand from '#lib/components/Brand.svelte';
@@ -14,6 +15,16 @@
 	let form = $state({ email: '', password: '' });
 	let error = $state('');
 	let busy = $state(false);
+
+	// Link to the Android app (served by nginx from the server, see README), for
+	// tablets whose browser will not install the site. Not shown inside the app.
+	// Big tablets often ask for the desktop site, whose user agent drops
+	// "Android", so a touch Linux device counts too.
+	const APK_URL = '/downloads/pool-tv.apk';
+	const showApk =
+		!Capacitor.isNativePlatform() &&
+		(/Android/i.test(navigator.userAgent) ||
+			(/Linux/i.test(navigator.userAgent) && navigator.maxTouchPoints > 0));
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -61,6 +72,11 @@
 				</p>
 			</form>
 		</div>
+		{#if showApk}
+			<p class="mt-6 text-center text-sm">
+				<a href={APK_URL} download class="text-white/70 underline-offset-2 transition hover:text-white hover:underline">{t('login.androidApp')}</a>
+			</p>
+		{/if}
 		<Credit tone="dark" class="mt-6 text-center" />
 	</div>
 </div>

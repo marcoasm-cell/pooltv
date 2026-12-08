@@ -28,6 +28,8 @@
 		"vite": "^8.3.0"
 	},
 	"dependencies": {
+		"@capacitor/android": "^9.1.1",
+		"@capacitor/core": "^9.1.1",
 		"@rails/actioncable": "^8.1.401",
 		"jspdf": "^4.2.1",
 		"qrcode-generator": "^2.0.4"

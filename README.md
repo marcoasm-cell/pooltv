@@ -6,7 +6,7 @@ the table (Android app), and show the live score on stream with OBS overlays.
 ```
 backend/    Rails 8 API + Action Cable (live updates), PostgreSQL
 frontend/   SvelteKit SPA: admin, scoring screen, OBS overlays
-android/    (next) Capacitor wrapper around frontend/build
+android/    Capacitor wrapper around frontend/build (installable APK)
 ```
 
 The app is always online: the server holds every score, and each tap on the
@@ -32,6 +32,23 @@ npm run dev
 Sign in as a platform admin (`admin@example.com` / `password` in development), create the club in *Accounts*, add its tables and players.
 
 Tests: `cd backend && bin/rails test`. Type check: `cd frontend && npm run check`.
+
+## Android app
+
+For tablets where the browser will not install the site as an app, `android/`
+wraps the same build in a Capacitor app that talks to https://pooltv.me.
+
+```sh
+android/build-apk.sh   # -> android/app/build/outputs/apk/debug/app-debug.apk
+POOLTV_SSH=user@server android/build-apk.sh --upload   # and put it online
+```
+
+`--upload` copies it to `/var/www/pool-tv/downloads/pool-tv.apk` on the server;
+nginx serves it at https://pooltv.me/downloads/pool-tv.apk, which the login page
+links to on Android devices.
+
+Needs JDK 21, the Android SDK command-line tools and Node 24 in nvm for the Capacitor CLI (see the script header). Copy the APK to
+the tablet and open it to install (allow installing from that source when asked).
 
 ## Concepts
 

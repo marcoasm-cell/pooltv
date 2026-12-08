@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pool TV</string>
+    <string name="title_activity_main">Pool TV</string>
+    <string name="package_name">me.pooltv.app</string>
+    <string name="custom_url_scheme">me.pooltv.app</string>
+</resources>

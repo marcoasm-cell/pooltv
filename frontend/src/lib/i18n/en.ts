@@ -69,6 +69,7 @@ const en: Record<Key, string> = {
 	'login.welcome': 'Welcome back',
 	'login.signIn': 'Sign in',
 	'login.newClub': 'Want an account for your club? Contact',
+	'login.androidApp': 'Download the Android app',
 
 	'dashboard.eyebrow': 'Tonight at the club',
 	'dashboard.title': 'Live tables',

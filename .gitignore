@@ -28,3 +28,6 @@ android/.gradle
 # Deploy secrets (server)
 /.env
 DOC-20261109-WA0007.pdf
+
+# Android app download, uploaded to the server (see nginx.conf)
+/downloads/
