@@ -28,10 +28,11 @@ module TableSerializer
     data
   end
 
-  # The live the table is on, and whether clips can be cut from it now
+  # The live the table is on (its video: snooker's "re-spot a ball" plays it),
+  # and whether clips can be cut from it now
   def live_stream(table)
     live = table.live_stream
-    live && { id: live.id, name: live.name, ready: live.ready? }
+    live && { id: live.id, name: live.name, youtube_video_id: live.youtube_video_id, ready: live.ready? }
   end
 
   # A rubber of a team match set not to show who plays (see Tournament#show_player_names)

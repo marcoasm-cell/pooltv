@@ -111,10 +111,15 @@ start and end second. The public pages play it in YouTube's embedded player
    *Update from YouTube*, which also marks the live as ended when YouTube says so.
 3. **Delay.** A live runs some seconds behind the room. If the clips start late or early, set the delay
    (seconds) on the live: it is taken off every clip cut from then on.
-4. **Saving a play.** On the scoring screen the scissors button (shown while the match is played and
+4. **Saving a play.** On the scoring screen the VAR button (shown while the match is played and
    its table's live has started) saves the last 30 seconds and the next 5. With *Create plays
    automatically on each rack* in Settings, every rack won is saved too (undoing the rack deletes it).
    The match's and the tournament's public pages list the plays.
+5. **Re-spotting a ball (snooker).** While a snooker match is played on a table with a live, *Re-spot
+   ball* opens a frame picker: choose one of the match's plays (or cut the last 30 seconds) and the
+   second the ball was in place, then lay that frame, see-through, over the live to check the ball is
+   back in the same spot. It is a second YouTube player paused on that second, so it needs the same
+   DVR as the clips (see below).
 
 Set `YOUTUBE_API_KEY` (a YouTube Data API v3 key from Google Cloud) in the server's `.env`; each look-up
 costs 1 unit of the free 10 000 a day. Without it everything still works, with the start time typed by hand.

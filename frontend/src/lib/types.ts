@@ -221,7 +221,7 @@ export interface PoolTable {
 	overlay: OverlayConfig;
 	shot_clock: ShotClockState;
 	/** The YouTube live the table is on (signed-in only); ready: clips can be saved */
-	live_stream?: { id: number; name: string; ready: boolean } | null;
+	live_stream?: { id: number; name: string; youtube_video_id: string; ready: boolean } | null;
 	overlay_token?: string;
 	current_match: Match | null;
 	/** players_hidden: a team match rubber whose player names stay off the overlays; team_names then come along */

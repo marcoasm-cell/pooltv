@@ -13,6 +13,7 @@
 	import { raceLabel } from '#lib/overlay/state.svelte.ts';
 	import type { Fixture, Match, PoolTable, ShotClockState, Side } from '#lib/types.ts';
 	import QrCode from '#lib/components/QrCode.svelte';
+	import RespotBall from '#lib/components/RespotBall.svelte';
 	import ShotClock from '#lib/components/ShotClock.svelte';
 	import { publicUrl } from '#lib/public/links.ts';
 
@@ -152,6 +153,18 @@
 		}
 	}
 	$effect(() => () => clearTimeout(clipTimer));
+
+	// Snooker: re-spot a ball, checked against a frame of the table's live
+	const respotVideo = $derived(framesMode && playing ? table?.live_stream?.youtube_video_id ?? null : null);
+	let showRespot = $state(false);
+	$effect(() => {
+		if (!respotVideo) showRespot = false;
+	});
+	async function cutForRespot() {
+		const clip = await createClip(m!.id);
+		load().catch(() => {});
+		return clip;
+	}
 
 	// Shot clock: one per table, kept on the server so every tablet and overlay shows it
 	const shotClock = $derived(!!table?.shot_clock?.on);
@@ -401,9 +414,9 @@
 					{#if clipSaved}
 						<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 					{:else}
-						<!-- Scissors -->
+						<!-- VAR: the replay of the last seconds -->
 						<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-							<circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12" />
+							<text x="12" y="15.5" text-anchor="middle" font-size="10" font-weight="800" fill="currentColor" stroke="none" font-family="inherit">VAR</text>
 						</svg>
 					{/if}
 				</button>
@@ -615,6 +628,11 @@
 					</button>
 				{/each}
 			{/if}
+			{#if respotVideo}
+				<button class="btn btn-ghost-dark basis-full justify-center py-3.5 sm:basis-auto" onclick={() => (showRespot = true)}>
+					{t('score.respot')}
+				</button>
+			{/if}
 			{#if canSubLive}
 				<button class="btn btn-ghost-dark basis-full justify-center py-3.5 sm:basis-auto" {disabled} onclick={() => (liveSubs = true)}>
 					⇄ {t('score.subsTitle')}
@@ -816,6 +834,10 @@
 			</div>
 		</div>
 	</div>
+{/if}
+
+{#if showRespot && respotVideo && m}
+	<RespotBall videoId={respotVideo} clips={m.clips ?? []} cut={table?.live_stream?.ready && live.connected ? cutForRespot : null} onclose={() => (showRespot = false)} />
 {/if}
 
 {#if showQr && qrUrl && qrMatch}
