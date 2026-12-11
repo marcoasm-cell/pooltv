@@ -1,18 +1,29 @@
-import { subscribe, type LiveStatus } from './cable.ts';
+import { subscribe, type Channel, type LiveStatus } from './cable.ts';
 import { session } from './session.svelte.ts';
 
 type Listener = (msg: any) => void;
 
 /**
- * One AccountChannel connection shared by every signed-in page. Pages
- * register listeners with `onLive`; `connected` drives the offline banner
- * and blocks scoring while the server cannot be reached.
+ * One AccountChannel connection shared by every signed-in page (`live`); the
+ * referee page makes its own on RefereeChannel. Pages register listeners with
+ * `on`; `connected` drives the offline banner and blocks scoring while the
+ * server cannot be reached.
  */
-class Live {
+export class Live {
 	status = $state<LiveStatus>('connecting');
 	#listeners = new Set<Listener>();
 	#reconnectListeners = new Set<() => void>();
 	#stop: (() => void) | null = null;
+
+	#channel: Channel;
+	#params: Record<string, string>;
+	#withSession: boolean;
+
+	constructor(channel: Channel = 'AccountChannel', params: Record<string, string> = {}, withSession = true) {
+		this.#channel = channel;
+		this.#params = params;
+		this.#withSession = withSession;
+	}
 
 	get connected() {
 		return this.status === 'connected';
@@ -20,8 +31,8 @@ class Live {
 
 	start() {
 		this.stop();
-		this.#stop = subscribe('AccountChannel', {}, {
-			sessionToken: session.token,
+		this.#stop = subscribe(this.#channel, this.#params, {
+			sessionToken: this.#withSession ? session.token : null,
 			onStatus: (s) => (this.status = s),
 			onConnected: () => this.#reconnectListeners.forEach((fn) => fn()),
 			onMessage: (msg) => this.#listeners.forEach((fn) => fn(msg))

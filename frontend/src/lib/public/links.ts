@@ -12,6 +12,8 @@ function base() {
 
 export const matchPageUrl = (token: string) => `${base()}/m/${token}`;
 export const tournamentPageUrl = (token: string) => `${base()}/t/${token}`;
+/** A table's referee page: scores its games with no sign-in */
+export const refereePageUrl = (token: string) => `${base()}/r/${token}`;
 
 /** Where a QR code for a match sends people: its tournament (bracket or table), else the match */
 export function publicUrl(m: Pick<Match, 'public_token' | 'tournament'>) {

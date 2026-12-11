@@ -1,5 +1,8 @@
 "pt-PT":
   app_errors:
+    table_not_calibrated: "A mesa %{table} ainda não está calibrada: marque os 4 cantos do pano."
+    tracker_off: "O seguimento das bolas não está ativo neste servidor (falta TRACKER_TOKEN)."
+    tracker_unavailable: "O serviço de seguimento das bolas não respondeu: %{error}"
     youtube_invalid_url: "Isso não é um link de um vídeo do YouTube."
     clip_no_live: "Esta mesa não está associada a um live do YouTube."
     clip_live_not_ready: "O live do YouTube desta mesa ainda não começou ou já terminou."

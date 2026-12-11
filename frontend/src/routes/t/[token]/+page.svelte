@@ -1,6 +1,8 @@
 <!--
   Public page of a tournament, reached by its QR code: the tree (elimination) or the standings
   and the drawn fixtures (round robin), with the matches on now. Live, no sign-in.
+  What people at the club want first comes first: what is on now and next (and where), then the
+  tree.
 -->
 <script lang="ts">
 	import { page } from '$app/state';
@@ -9,6 +11,7 @@
 	import { formatLabel, kindLabel, roundLabel } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Bracket from '#lib/public/Bracket.svelte';
+	import { gameNumbers, slotSources } from '#lib/public/bracketInfo.ts';
 	import { follow } from '#lib/public/follow.ts';
 	import MatchRow from '#lib/public/MatchRow.svelte';
 	import Shell from '#lib/public/Shell.svelte';
@@ -71,6 +74,16 @@
 			.slice(0, 6)
 	);
 	const friendly = $derived(tour?.format === 'friendly' ? fixtures[0] : null);
+
+	// Game numbers (J3) and where the empty slots of the tree come from ("Winner J1")
+	const numbers = $derived(gameNumbers(fixtures));
+	const sources = $derived(slotSources(fixtures, numbers));
+
+	// How far along: games played of those to play (byes and void ones do not count)
+	const toPlay = $derived(fixtures.filter((f) => !f.home_bye && !f.away_bye && f.status !== 'void'));
+	const played = $derived(toPlay.filter((f) => f.status === 'finished').length);
+	const tablesInUse = $derived(new Set(liveNow.map(({ m }) => m.pool_table_id).filter(Boolean)).size);
+
 	const chips = $derived(
 		tour
 			? [
@@ -134,6 +147,19 @@
 			</div>
 		</header>
 
+		{#if tour.status === 'running' && toPlay.length}
+			<!-- How far along -->
+			<div class="-mt-2 mb-6 max-w-md">
+				<div class="mb-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-gray-500">
+					<span>{t('public.progress', { played, total: toPlay.length })}</span>
+					{#if tablesInUse}<span>{t('public.tablesInUse', { n: tablesInUse })}</span>{/if}
+				</div>
+				<div class="h-1.5 overflow-hidden rounded-full bg-gray-200">
+					<div class="h-full rounded-full bg-gray-900 transition-all" style:width="{(played / toPlay.length) * 100}%"></div>
+				</div>
+			</div>
+		{/if}
+
 		{#if tour.ended_early}<p class="mb-4 text-sm text-gray-500">{t('tournament.endedEarly')}</p>{/if}
 
 		{#if tour.winner}
@@ -155,76 +181,77 @@
 				</ul>
 			</section>
 		{:else}
+			<!-- First what is on now and set next, with their tables -->
 			{#if liveNow.length}{@render matchList(t('public.liveNow'), liveNow)}{/if}
+			{#if !friendly && nextUp.length}{@render matchList(t('public.nextUp'), nextUp)}{/if}
 
-			{#if friendly}
-				<!-- A single match or team match -->
-				{#if team}
+			<div>
+				{#if friendly}
+					<!-- A single match or team match -->
+					{#if team}
+						<section class="mb-8">
+							<h2 class="eyebrow mb-3">{t('public.games')}</h2>
+							<div class="card divide-y divide-gray-100 overflow-hidden">
+								{@render fixtureLine(friendly)}
+								{#each friendly.matches ?? [] as m (m.id)}
+									<MatchRow match={m} {tables} caption={caption(m, friendly)} />
+								{/each}
+							</div>
+						</section>
+					{:else}
+						<div class="card overflow-hidden">{@render fixtureLine(friendly)}</div>
+					{/if}
+				{:else if elimination}
+					{#each brackets as b (b.key)}
+						<section class="mb-8">
+							{#if brackets.length > 1}
+								<h2 class="mb-3 text-lg">{t(b.key === 'winners' ? 'public.winnersBracket' : b.key === 'losers' ? 'public.losersBracket' : 'public.grandFinal')}</h2>
+							{/if}
+							<Bracket fixtures={b.fixtures} {numbers} {sources} {tables} />
+						</section>
+					{/each}
+				{:else}
+					{#if tour.standings}
+						<section class="card mb-8 overflow-x-auto p-5">
+							<h2 class="mb-3 text-lg">{t('tournament.standings')}</h2>
+							<table class="data-table tabular-nums">
+								<thead>
+									<tr><th>#</th><th>{t('tournament.col.name')}</th><th>{t('tournament.col.played')}</th><th>{t('tournament.col.won')}</th>
+										{#if tour.format === 'round_robin'}<th>{t('tournament.col.drawn')}</th>{/if}
+										<th>{t('tournament.col.lost')}</th><th>+</th><th>−</th><th class="text-right">{t('tournament.col.points')}</th></tr>
+								</thead>
+								<tbody>
+									{#each tour.standings as r, i (r.entry.id)}
+										<tr>
+											<td><span class="grid h-6 w-6 place-items-center rounded-full text-xs font-bold {i === 0 && r.played ? 'bg-gold-300 text-gray-950' : 'text-gray-400'}">{i + 1}</span></td>
+											<td class="max-w-48 truncate font-semibold">{r.entry.name}</td><td>{r.played}</td><td>{r.won}</td>
+											{#if tour.format === 'round_robin'}<td>{r.drawn}</td>{/if}
+											<td>{r.lost}</td><td>{r.score_for}</td><td>{r.score_against}</td>
+											<td class="text-right font-display text-base font-extrabold">{r.points}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</section>
+					{/if}
+
 					<section class="mb-8">
-						<h2 class="eyebrow mb-3">{t('public.games')}</h2>
-						<div class="card divide-y divide-gray-100 overflow-hidden">
-							{@render fixtureLine(friendly)}
-							{#each friendly.matches ?? [] as m (m.id)}
-								<MatchRow match={m} {tables} caption={caption(m, friendly)} />
+						<h2 class="eyebrow mb-3">{t('public.fixtures')}</h2>
+						<div class="grid gap-4 md:grid-cols-2">
+							{#each rounds as [round, fs] (round)}
+								<div class="card overflow-hidden">
+									<h3 class="border-b border-gray-100 bg-gray-50 px-4 py-2 font-condensed text-sm font-bold tracking-[0.12em] text-gray-600 uppercase">
+										{roundLabel(fs[0].round_label)}
+									</h3>
+									<div class="divide-y divide-gray-100">
+										{#each fs as f (f.id)}{@render fixtureLine(f)}{/each}
+									</div>
+								</div>
 							{/each}
 						</div>
 					</section>
-				{:else}
-					<div class="card overflow-hidden">{@render fixtureLine(friendly)}</div>
 				{/if}
-			{:else if elimination}
-				{#each brackets as b (b.key)}
-					<section class="mb-8">
-						{#if brackets.length > 1}
-							<h2 class="mb-3 text-lg">{t(b.key === 'winners' ? 'public.winnersBracket' : b.key === 'losers' ? 'public.losersBracket' : 'public.grandFinal')}</h2>
-						{/if}
-						<Bracket fixtures={b.fixtures} />
-					</section>
-				{/each}
-				{#if nextUp.length}{@render matchList(t('public.nextUp'), nextUp)}{/if}
-			{:else}
-				{#if tour.standings}
-					<section class="card mb-8 overflow-x-auto p-5">
-						<h2 class="mb-3 text-lg">{t('tournament.standings')}</h2>
-						<table class="data-table tabular-nums">
-							<thead>
-								<tr><th>#</th><th>{t('tournament.col.name')}</th><th>{t('tournament.col.played')}</th><th>{t('tournament.col.won')}</th>
-									{#if tour.format === 'round_robin'}<th>{t('tournament.col.drawn')}</th>{/if}
-									<th>{t('tournament.col.lost')}</th><th>+</th><th>−</th><th class="text-right">{t('tournament.col.points')}</th></tr>
-							</thead>
-							<tbody>
-								{#each tour.standings as r, i (r.entry.id)}
-									<tr>
-										<td><span class="grid h-6 w-6 place-items-center rounded-full text-xs font-bold {i === 0 && r.played ? 'bg-gold-300 text-gray-950' : 'text-gray-400'}">{i + 1}</span></td>
-										<td class="max-w-48 truncate font-semibold">{r.entry.name}</td><td>{r.played}</td><td>{r.won}</td>
-										{#if tour.format === 'round_robin'}<td>{r.drawn}</td>{/if}
-										<td>{r.lost}</td><td>{r.score_for}</td><td>{r.score_against}</td>
-										<td class="text-right font-display text-base font-extrabold">{r.points}</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</section>
-				{/if}
-
-				{#if nextUp.length}{@render matchList(t('public.nextUp'), nextUp)}{/if}
-
-				<section>
-					<h2 class="eyebrow mb-3">{t('public.fixtures')}</h2>
-					<div class="grid gap-4 md:grid-cols-2">
-						{#each rounds as [round, fs] (round)}
-							<div class="card overflow-hidden">
-								<h3 class="border-b border-gray-100 bg-gray-50 px-4 py-2 font-condensed text-sm font-bold tracking-[0.12em] text-gray-600 uppercase">
-									{roundLabel(fs[0].round_label)}
-								</h3>
-								<div class="divide-y divide-gray-100">
-									{#each fs as f (f.id)}{@render fixtureLine(f)}{/each}
-								</div>
-							</div>
-						{/each}
-					</div>
-				</section>
-			{/if}
+			</div>
 		{/if}
 
 		{#if clips.length}

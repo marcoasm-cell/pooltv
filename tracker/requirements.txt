@@ -1,0 +1,4 @@
+opencv-python-headless>=4.10
+numpy>=1.26
+yt-dlp[default]>=2026.1.1  # [default]: the scripts yt-dlp runs with deno for YouTube
+imageio-ffmpeg>=0.5  # a static ffmpeg when the system has none (local runs)

@@ -14,7 +14,8 @@
 	import type { Fixture, Match, PoolTable, ShotClockState, Side } from '#lib/types.ts';
 	import QrCode from '#lib/components/QrCode.svelte';
 	import ShotClock from '#lib/components/ShotClock.svelte';
-	import { publicUrl } from '#lib/public/links.ts';
+	import VarPanel from '#lib/components/VarPanel.svelte';
+	import { publicUrl, refereePageUrl } from '#lib/public/links.ts';
 
 	const tableId = $derived(Number(page.params.tableId));
 	let table = $state<PoolTable | null>(null);
@@ -128,6 +129,8 @@
 	// shown big so people around the table can scan the tablet
 	const qrMatch = $derived(m ?? nextMatch);
 	const qrUrl = $derived(qrMatch ? publicUrl(qrMatch) : null);
+	// and to this table's referee page: whoever scans it scores the games here
+	const refereeUrl = $derived(table?.referee_token ? refereePageUrl(table.referee_token) : null);
 	let showQr = $state(false);
 
 	// "Save play": a clip of the last seconds from the table's YouTube live,
@@ -152,6 +155,13 @@
 		}
 	}
 	$effect(() => () => clearTimeout(clipTimer));
+
+	// VAR: the shots the tracker saved of the game in play, on the table's live. In dev
+	// there is no live: the shots found on a fixed recorded video (the tracker page's)
+	const dev = import.meta.env.DEV;
+	const DEV_VAR_VIDEO = 'QWKH9s4dIPo';
+	const varVideo = $derived(dev ? DEV_VAR_VIDEO : playing ? (table?.live_stream?.youtube_video_id ?? null) : null);
+	let showVar = $state(false);
 
 	// Shot clock: one per table, kept on the server so every tablet and overlay shows it
 	const shotClock = $derived(!!table?.shot_clock?.on);
@@ -207,38 +217,6 @@
 		navigator.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {});
 		return () => lock?.release();
 	});
-
-	// Full screen (hides the browser and system bars). Safari on iPad only has the webkit-prefixed API.
-	type FsDoc = Document & { webkitFullscreenElement?: Element; webkitFullscreenEnabled?: boolean; webkitExitFullscreen?: () => void };
-	type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
-	const fsDoc = document as FsDoc;
-	const canFullscreen = !!(fsDoc.fullscreenEnabled || fsDoc.webkitFullscreenEnabled);
-	let fullscreen = $state(false);
-	$effect(() => {
-		const sync = () => (fullscreen = !!(fsDoc.fullscreenElement || fsDoc.webkitFullscreenElement));
-		sync();
-		document.addEventListener('fullscreenchange', sync);
-		document.addEventListener('webkitfullscreenchange', sync);
-		return () => {
-			document.removeEventListener('fullscreenchange', sync);
-			document.removeEventListener('webkitfullscreenchange', sync);
-		};
-	});
-	// Only on the scorer's request (the button): never on its own
-	function toggleFullscreen() {
-		if (fullscreen) {
-			if (fsDoc.exitFullscreen) fsDoc.exitFullscreen().catch(() => {});
-			else fsDoc.webkitExitFullscreen?.();
-			return;
-		}
-		const el = document.documentElement as FsEl;
-		try {
-			if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-			else el.webkitRequestFullscreen?.();
-		} catch {
-			/* not allowed here */
-		}
-	}
 
 	async function act(path: string, body?: unknown) {
 		busy = true;
@@ -408,6 +386,11 @@
 					{/if}
 				</button>
 			{/if}
+			{#if varVideo}
+				<!-- VAR: the game's shots, one after the other -->
+				<button class="h-10 shrink-0 rounded-full px-3 font-condensed text-sm font-bold tracking-[0.12em] text-white/70 ring-1 ring-white/15 transition hover:text-gold-300 hover:ring-gold-300/40"
+					onclick={() => (showVar = true)} aria-label={t('var.open')} title={t('var.open')}>VAR</button>
+			{/if}
 			{#if playing}
 				<button class="grid h-10 w-10 shrink-0 place-items-center rounded-full ring-1 transition hover:text-gold-300 hover:ring-gold-300/40 {shotClock ? 'text-gold-300 ring-gold-300/40' : 'text-white/70 ring-white/15'}"
 					onclick={() => setShotClock(!shotClock)} aria-pressed={shotClock}
@@ -417,24 +400,12 @@
 					</svg>
 				</button>
 			{/if}
-			{#if qrUrl}
+			{#if qrUrl || refereeUrl}
 				<button class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70 ring-1 ring-white/15 transition hover:text-gold-300 hover:ring-gold-300/40"
 					onclick={() => (showQr = true)} aria-label={t('public.showQr')} title={t('public.showQr')}>
 					<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" />
 						<path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2" />
-					</svg>
-				</button>
-			{/if}
-			{#if canFullscreen}
-				<button class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70 ring-1 ring-white/15 transition hover:text-gold-300 hover:ring-gold-300/40"
-					onclick={toggleFullscreen} aria-label={t(fullscreen ? 'score.exitFullscreen' : 'score.fullscreen')} title={t(fullscreen ? 'score.exitFullscreen' : 'score.fullscreen')}>
-					<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						{#if fullscreen}
-							<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
-						{:else}
-							<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-						{/if}
 					</svg>
 				</button>
 			{/if}
@@ -818,20 +789,38 @@
 	</div>
 {/if}
 
-{#if showQr && qrUrl && qrMatch}
-	<!-- Tap anywhere to close -->
-	<div class="fixed inset-0 z-50 grid place-items-center bg-black/85 p-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t('public.scan')}
+{#if showQr && (qrUrl || refereeUrl)}
+	<!-- Tap anywhere to close: one code to follow what is played here, one to referee it -->
+	<div class="fixed inset-0 z-50 flex overflow-y-auto bg-black/85 p-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t('public.scan')}
 		tabindex="-1" onclick={() => (showQr = false)} onkeydown={(e) => e.key === 'Escape' && (showQr = false)}>
-		<div class="flex w-full max-w-md flex-col items-center gap-4 text-center text-white">
-			<p class="font-condensed text-sm font-bold tracking-[0.18em] text-gold-300 uppercase">{t('public.scan')}</p>
-			<p class="max-w-full truncate font-display text-2xl font-extrabold">
-				{qrMatch.tournament?.public_token ? qrMatch.tournament.name : `${qrMatch.home.name} ${t('common.vs')} ${qrMatch.away.name}`}
-			</p>
-			<QrCode value={qrUrl} class="w-[min(70vmin,22rem)] rounded-2xl" label={t('public.scan')} />
-			<p class="max-w-full truncate text-sm text-white/60">{qrUrl.replace(/^https?:\/\//, '')}</p>
-			<button class="btn btn-ghost-dark mt-2" onclick={() => (showQr = false)}>{t('public.close')}</button>
+		<div class="m-auto flex w-full max-w-4xl flex-col items-center gap-6 text-center text-white">
+			<div class="grid w-full gap-8 {qrUrl && refereeUrl ? 'sm:grid-cols-2' : ''}">
+				{#if qrUrl && qrMatch}
+					<div class="flex min-w-0 flex-col items-center gap-3">
+						<p class="font-condensed text-sm font-bold tracking-[0.18em] text-gold-300 uppercase">{t('public.scan')}</p>
+						<p class="max-w-full truncate font-display text-2xl font-extrabold">
+							{qrMatch.tournament?.public_token ? qrMatch.tournament.name : `${qrMatch.home.name} ${t('common.vs')} ${qrMatch.away.name}`}
+						</p>
+						<QrCode value={qrUrl} class="w-[min(70vmin,22rem)] rounded-2xl {refereeUrl ? 'sm:w-[min(40vw,60vh,20rem)]' : ''}" label={t('public.scan')} />
+						<p class="max-w-full truncate text-sm text-white/60">{qrUrl.replace(/^https?:\/\//, '')}</p>
+					</div>
+				{/if}
+				{#if refereeUrl}
+					<div class="flex min-w-0 flex-col items-center gap-3">
+						<p class="font-condensed text-sm font-bold tracking-[0.18em] text-gold-300 uppercase">{t('referee.scan')}</p>
+						<p class="max-w-full truncate font-display text-2xl font-extrabold">{table?.name}</p>
+						<QrCode value={refereeUrl} class="w-[min(70vmin,22rem)] rounded-2xl {qrUrl ? 'sm:w-[min(40vw,60vh,20rem)]' : ''}" label={t('referee.scan')} />
+						<p class="max-w-full text-sm text-white/60">{t('referee.scanHint')}</p>
+					</div>
+				{/if}
+			</div>
+			<button class="btn btn-ghost-dark" onclick={() => (showQr = false)}>{t('public.close')}</button>
 		</div>
 	</div>
+{/if}
+{#if showVar && varVideo}
+	<VarPanel {tableId} matchId={dev ? null : (m?.id ?? null)} videoId={varVideo} onclose={() => (showVar = false)}
+		liveVideoId={dev ? DEV_VAR_VIDEO : (table?.live_stream?.youtube_video_id ?? null)} respot={framesMode || (dev && !m)} />
 {/if}
 {#if clipSaved}
 	<!-- Short confirmation of a saved play; it does not take taps -->

@@ -221,8 +221,12 @@ export interface PoolTable {
 	overlay: OverlayConfig;
 	shot_clock: ShotClockState;
 	/** The YouTube live the table is on (signed-in only); ready: clips can be saved */
-	live_stream?: { id: number; name: string; ready: boolean } | null;
+	live_stream?: { id: number; name: string; ready: boolean; youtube_video_id: string } | null;
 	overlay_token?: string;
+	/** Key of the table's public referee page (scoring screen only) */
+	referee_token?: string;
+	/** Managers only: the cloth's corners for the ball tracker, if marked */
+	calibration?: TableCalibration | null;
 	current_match: Match | null;
 	/** players_hidden: a team match rubber whose player names stay off the overlays; team_names then come along */
 	next_match: (Match & { players_hidden?: boolean; team_names?: { home: string | null; away: string | null } }) | null;
@@ -260,6 +264,11 @@ export interface Fixture {
 	home: Entry | null;
 	away: Entry | null;
 	winner_entry_id: number | null;
+	/** Where the winner and the loser go next (elimination brackets) */
+	winner_to_id?: number | null;
+	winner_to_slot?: 'home' | 'away' | null;
+	loser_to_id?: number | null;
+	loser_to_slot?: 'home' | 'away' | null;
 	matches?: Match[];
 }
 
@@ -338,4 +347,76 @@ export interface PublicTable {
 	id: number;
 	name: string;
 	stream?: { video_id: string; title: string | null } | null;
+}
+
+/** The 4 corners of a table's cloth in the video, as fractions of the frame (0..1);
+ * video_id/at: the frame they were marked on */
+export interface TableCalibration {
+	corners: [number, number][];
+	table_cm?: [number, number];
+	video_id?: string;
+	at?: number | null;
+}
+
+/** A ball's path in a shot: points are [video second, x cm, y cm] on the table as the
+ * camera sees it; gaps: stretches it was hidden (by a player); cue: the first to move;
+ * potted: it went in (its last point is the pocket) */
+export interface ShotBall {
+	id: number;
+	cls: string;
+	cue: boolean;
+	potted?: boolean;
+	/** Its colour as filmed (#rrggbb), and whether it looks striped (older analyses lack them) */
+	rgb?: string;
+	striped?: boolean;
+	points: [number, number, number][];
+	gaps: [number, number][];
+	/** Stretches it was not seen because a player (hand, arm, head) was over it (older analyses lack them) */
+	covered?: [number, number][];
+	/** A break: from the contact until the balls spread out, the tracker cannot tell them apart; no path there */
+	blind?: [number, number];
+	/** A break: the cue ball on its way to the rack (after the contact its track went on as another ball) */
+	approach?: boolean;
+	/** Seen last before the shot ended, not into a pocket: the tracker lost it (it goes on as another ball) */
+	lost?: boolean;
+}
+
+export type ShotCover = [number, [number, number][][]];
+
+/** A shot the tracker saw on a table's video (seconds of the YouTube video) */
+export interface MatchShot {
+	id: number;
+	pool_table_id: number;
+	match_id: number | null;
+	live_stream_id: number | null;
+	youtube_video_id: string;
+	start_seconds: number;
+	end_seconds: number;
+	source: 'live' | 'lab';
+	scan_id: string | null;
+	moving_balls: number;
+	status: 'detected' | 'analysing' | 'ready' | 'failed' | 'empty';
+	error: string | null;
+	hidden: boolean;
+	hidden_reason: string | null;
+	trajectory?: {
+		balls: ShotBall[];
+		/** What covered a ball (a player's arm, head), as it falls on the cloth, every ~0.2 s
+		 * while it did: [video second, polygons [[x cm, y cm], ...]] (older analyses lack them) */
+		covers?: ShotCover[];
+		table_cm: [number, number];
+		fps: number;
+		cpu_s?: number;
+		wall_s?: number;
+	} | null;
+}
+
+/** How far a scan of the shot finder has got (cable "tracker_scan") */
+export interface TrackerScan {
+	scan_id: string;
+	status: 'queued' | 'running' | 'done' | 'failed';
+	done: number;
+	total: number;
+	shots?: number;
+	error?: string | null;
 }

@@ -58,7 +58,7 @@ class LiveStreamsTest < ActionDispatch::IntegrationTest
 
     # The scoring screen knows the live of its table
     get "/api/pool_tables/#{@t1.id}", headers: login("mesa@example.com")
-    assert_equal({ "id" => room["id"], "name" => "Mesas 1 e 2", "ready" => true }, json["live_stream"])
+    assert_equal({ "id" => room["id"], "name" => "Mesas 1 e 2", "ready" => true, "youtube_video_id" => ID }, json["live_stream"])
 
     # Tables left out of the list are on no live any more
     patch "/api/live_streams/#{room["id"]}", params: { pool_table_ids: [ @t3.id ], ended_at: "2026-12-08T23:00:00Z" }, headers: @auth, as: :json

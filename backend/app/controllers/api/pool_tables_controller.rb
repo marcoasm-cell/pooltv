@@ -8,8 +8,9 @@ class Api::PoolTablesController < ApplicationController
 
   def show
     queue = @table.queue.to_a
+    # The referee QR code of the scoring screen (any user who can score it)
     render json: TableSerializer.call(@table, admin: current_user.manager?, queue:, live: true)
-              .merge(queue: queue.map { |m| MatchSerializer.call(m) })
+              .merge(queue: queue.map { |m| MatchSerializer.call(m) }, referee_token: @table.referee_token)
   end
 
   def create
@@ -40,6 +41,12 @@ class Api::PoolTablesController < ApplicationController
     render json: TableSerializer.call(@table, admin: true, live: true)
   end
 
+  # New referee link (QR code); whoever had the old one can no longer score
+  def regenerate_referee_token
+    @table.regenerate_referee_token
+    render json: TableSerializer.call(@table, admin: true, live: true).merge(referee_token: @table.referee_token)
+  end
+
   # Takes the finished match off the table so the overlay goes idle
   def clear
     raise Errors::InvalidState, I18n.t("app_errors.table_busy", table: @table.name) if @table.current_match&.live?
@@ -67,6 +74,10 @@ class Api::PoolTablesController < ApplicationController
     permitted = params.permit(:name, :position, :active)
     if params[:overlay_settings].is_a?(ActionController::Parameters)
       permitted[:overlay_settings] = params[:overlay_settings].permit(:visible, *(Account::OVERLAY_DEFAULTS.keys - Account::ACCOUNT_ONLY_SETTINGS)).to_h
+    end
+    # The 4 corners of the cloth for the tracker; null clears them
+    if params.key?(:calibration)
+      permitted[:calibration] = params[:calibration].respond_to?(:to_unsafe_h) ? params[:calibration].to_unsafe_h : params[:calibration]
     end
     permitted
   end

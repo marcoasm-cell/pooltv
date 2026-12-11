@@ -1,0 +1,6 @@
+.venv
+out
+tests
+scripts
+**/__pycache__
+*.mp4

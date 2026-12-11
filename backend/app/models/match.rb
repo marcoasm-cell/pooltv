@@ -21,6 +21,8 @@ class Match < ApplicationRecord
   has_many :match_events, -> { order(:id) }, dependent: :destroy
   # Plays cut from the live of its table (see MatchClip)
   has_many :match_clips, -> { order(:start_seconds) }, dependent: :destroy
+  # Shots the tracker saw while the match was played (see MatchShot)
+  has_many :match_shots, -> { order(:start_seconds) }, dependent: :nullify
 
   # Key of the public page where anyone follows the match (/m/<token>)
   has_secure_token :public_token

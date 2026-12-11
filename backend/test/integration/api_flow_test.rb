@@ -104,6 +104,23 @@ class ApiFlowTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "the rules of a draft tournament can change; once started only the name and tables" do
+    nine = GameType.find_by(key: "9_ball")
+    post "/api/tournaments", params: { name: "Open", game_type_id: GameType.find_by(key: "pt_pool").id, format: "single_elimination", target: 5 }, headers: @auth, as: :json
+    id = json["id"]
+    patch "/api/tournaments/#{id}", params: { format: "double_elimination", game_type_id: nine.id, target: 7, grand_final_reset: false }, headers: @auth, as: :json
+    assert_response :success
+    assert_equal [ "double_elimination", "9_ball", 7, false ], json.values_at("format", "game_type", "target", "grand_final_reset").then { |f, g, t, r| [ f, g["key"], t, r ] }
+
+    %w[Ana Rui].each { |n| post "/api/tournaments/#{id}/entries", params: { player_id: (post("/api/players", params: { name: n }, headers: @auth) && json["id"]) }, headers: @auth }
+    post "/api/tournaments/#{id}/start", headers: @auth
+    assert_response :success
+    patch "/api/tournaments/#{id}", params: { target: 9 }, headers: @auth, as: :json
+    assert_response :unprocessable_content
+    patch "/api/tournaments/#{id}", params: { name: "Open 2026" }, headers: @auth, as: :json
+    assert_response :success
+  end
+
   test "regenerating a table token kills the old overlay link" do
     post "/api/pool_tables", params: { name: "Table 1" }, headers: @auth
     old = json

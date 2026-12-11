@@ -23,7 +23,10 @@ module TableSerializer
     elsif up_next
       data[:next_match][:players_hidden] = false
     end
-    data[:overlay_token] = table.overlay_token if admin
+    if admin
+      data[:overlay_token] = table.overlay_token
+      data[:calibration] = table.calibration
+    end
     data[:live_stream] = live_stream(table) if live
     data
   end
@@ -31,7 +34,7 @@ module TableSerializer
   # The live the table is on, and whether clips can be cut from it now
   def live_stream(table)
     live = table.live_stream
-    live && { id: live.id, name: live.name, ready: live.ready? }
+    live && { id: live.id, name: live.name, ready: live.ready?, youtube_video_id: live.youtube_video_id }
   end
 
   # A rubber of a team match set not to show who plays (see Tournament#show_player_names)
