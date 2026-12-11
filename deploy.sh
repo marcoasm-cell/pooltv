@@ -17,8 +17,12 @@ for f in .env frontend/.env.production; do
   fi
 done
 
-echo "==> Pulling latest code"
-git pull --ff-only
+if [ -z "${POOLTV_PULLED:-}" ]; then
+  echo "==> Pulling latest code"
+  git pull --ff-only
+  # bash reads this file as it runs: start over with the version just pulled
+  POOLTV_PULLED=1 exec "$PWD/$(basename "$0")" "$@"
+fi
 
 echo "==> Building frontend"
 # Built inside a node:22 container so the server's own Node (shared with other
