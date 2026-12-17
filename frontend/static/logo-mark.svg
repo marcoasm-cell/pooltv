@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+	<!-- Pool TV symbol: an 8 made of two balls. The app icons are this one on black -->
+	<path d="M28 25a22 22 0 1 0 44 0a22 22 0 1 0 -44 0ZM42 25a8 8 0 1 1 16 0a8 8 0 1 1 -16 0Z" fill="#f8c045" fill-rule="evenodd"/>
+	<path d="M23 70a27 27 0 1 0 54 0a27 27 0 1 0 -54 0ZM39.500 70a10.500 10.500 0 1 1 21 0a10.500 10.500 0 1 1 -21 0Z" fill="#fff" fill-rule="evenodd"/>
+</svg>

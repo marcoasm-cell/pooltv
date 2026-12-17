@@ -28,9 +28,9 @@
 			<a href="https://pooltv.me" class="shrink-0" aria-label="Pool TV"><Brand /></a>
 			{#if branding?.logo_url}
 				<span class="h-7 w-px bg-white/15"></span>
-				<img src={photoUrl(branding.logo_url)} alt={branding.name} class="h-9 max-w-36 object-contain" />
+				<img src={photoUrl(branding.logo_url)} alt={branding.name} class="h-9 min-w-0 max-w-36 object-contain max-sm:max-w-20" />
 			{/if}
-			<span class="min-w-0 flex-1 truncate font-condensed text-lg font-semibold tracking-[0.06em] text-white/70 uppercase">{branding?.name ?? ''}</span>
+			<span class="min-w-0 flex-1 truncate font-condensed text-lg font-semibold tracking-[0.06em] text-white/70 uppercase {branding?.logo_url ? 'max-sm:invisible' : ''}">{branding?.name ?? ''}</span>
 			{#if status !== 'connected'}
 				<span class="hidden text-xs text-white/50 sm:inline">{t('public.reconnecting')}</span>
 			{/if}

@@ -92,12 +92,12 @@
 	<div class="min-h-screen bg-gray-100 text-gray-900">
 		{#if !scoring}
 		<nav class="sticky top-0 z-20 bg-black text-white">
-			<div class="mx-auto flex h-20 max-w-6xl items-center gap-6 px-4">
+			<div class="mx-auto flex h-20 max-w-6xl items-center gap-3 px-4 lg:gap-4 xl:gap-6">
 				<a href="/dashboard" class="shrink-0"><Brand /></a>
 
 				<!-- Links: centred on desktop, a drop-down on phones -->
 				<div class="{menuOpen ? 'flex' : 'hidden'} absolute top-full right-0 left-0 flex-col border-t border-white/10 bg-black px-4 py-2 shadow-2xl
-					md:static md:mx-auto md:flex md:flex-row md:items-center md:gap-1 md:border-0 md:p-0 md:shadow-none">
+					lg:static lg:mx-auto lg:flex lg:flex-row lg:items-center lg:gap-1 lg:border-0 lg:p-0 lg:shadow-none">
 					{#each links as link (link.href)}
 						{@const active = page.url.pathname.startsWith(link.href)}
 						{#if link.children}
@@ -105,15 +105,15 @@
 							<div class="group relative">
 								<a href={link.href} onclick={() => (menuOpen = false)} aria-haspopup="true"
 									class="nav-link flex items-center gap-1 {active ? 'text-gold-300' : 'text-white/85 hover:text-gold-300'}">
-									{link.label}<span class="hidden text-[10px] opacity-60 md:inline" aria-hidden="true">▾</span>
+									{link.label}<span class="hidden text-[10px] opacity-60 lg:inline" aria-hidden="true">▾</span>
 								</a>
-								<div class="flex flex-col pb-1 pl-4 md:invisible md:absolute md:top-full md:left-0 md:w-60 md:pt-3 md:pb-0 md:pl-0 md:opacity-0 md:transition
-									md:group-hover:visible md:group-hover:opacity-100 md:group-focus-within:visible md:group-focus-within:opacity-100">
-									<div class="flex flex-col md:overflow-hidden md:rounded-xl md:bg-white md:py-1 md:shadow-2xl md:ring-1 md:ring-black/5">
+								<div class="flex flex-col pb-1 pl-4 lg:invisible lg:absolute lg:top-full lg:left-0 lg:w-60 lg:pt-3 lg:pb-0 lg:pl-0 lg:opacity-0 lg:transition
+									lg:group-hover:visible lg:group-hover:opacity-100 lg:group-focus-within:visible lg:group-focus-within:opacity-100">
+									<div class="flex flex-col lg:overflow-hidden lg:rounded-xl lg:bg-white lg:py-1 lg:shadow-2xl lg:ring-1 lg:ring-black/5">
 										{#each link.children as child (child.href)}
 											{@const childActive = page.url.pathname.startsWith(child.href)}
 											<a href={child.href} onclick={(e) => { menuOpen = false; e.currentTarget.blur(); }}
-												class="sub-link {childActive ? 'text-gold-300 md:bg-gray-50 md:text-gold-700' : 'text-white/70 hover:text-gold-300 md:text-gray-700 md:hover:bg-gray-50 md:hover:text-gray-900'}">
+												class="sub-link {childActive ? 'text-gold-300 lg:bg-gray-50 lg:text-gold-700' : 'text-white/70 hover:text-gold-300 lg:text-gray-700 lg:hover:bg-gray-50 lg:hover:text-gray-900'}">
 												{child.label}
 											</a>
 										{/each}
@@ -129,7 +129,7 @@
 					{/each}
 				</div>
 
-				<div class="ml-auto flex items-center gap-4 md:ml-0">
+				<div class="ml-auto flex items-center gap-2 sm:gap-4 lg:ml-0">
 					<a href="/matches/new" class="btn btn-primary btn-sm py-2 pl-5"><span class="btn-icon">+</span>{t('nav.newMatch')}</a>
 
 					<!-- Current user: avatar with a drop-down for language and sign-out -->
@@ -159,7 +159,7 @@
 							</div>
 						{/if}
 					</div>
-					<button class="grid h-9 w-9 place-items-center rounded-full text-lg text-white/80 hover:bg-white/10 md:hidden" onclick={() => { menuOpen = !menuOpen; userOpen = false; }} aria-label={t('nav.menu')}>
+					<button class="grid h-9 w-9 place-items-center rounded-full text-lg text-white/80 hover:bg-white/10 lg:hidden" onclick={() => { menuOpen = !menuOpen; userOpen = false; }} aria-label={t('nav.menu')}>
 						{menuOpen ? '✕' : '☰'}
 					</button>
 				</div>
@@ -191,10 +191,10 @@
 	@reference "../../app.css";
 
 	.nav-link {
-		@apply px-3 py-2.5 font-condensed text-[15px] font-semibold tracking-[0.12em] uppercase transition-colors md:py-1;
+		@apply whitespace-nowrap px-3 py-2.5 font-condensed text-[15px] font-semibold tracking-[0.12em] uppercase transition-colors lg:py-1;
 	}
 
 	.sub-link {
-		@apply px-3 py-2 text-sm transition-colors md:px-4 md:py-2.5;
+		@apply px-3 py-2 text-sm transition-colors lg:px-4 lg:py-2.5;
 	}
 </style>

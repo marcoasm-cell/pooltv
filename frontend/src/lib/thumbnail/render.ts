@@ -1,6 +1,6 @@
 /*
   YouTube thumbnail in the look of the overlays: the dark frame with the header band
-  (Pool TV badge, pooltv.me, club logo | tag, club name) and a rounded window where the
+  (Pool TV logo, pooltv.me, club logo | tag, club name) and a rounded window where the
   camera would be, here a photo of the table or the warm dark background. The title sits
   in the window's bottom left, in condensed capitals, with the subtitle under it.
 */
@@ -21,7 +21,10 @@ export interface ThumbnailContent {
 }
 
 export interface ThumbnailAssets {
+	/** The logo, for the header */
 	poolTv: CanvasImageSource | null;
+	/** The symbol alone, faint in the background */
+	poolTvMark: CanvasImageSource | null;
 	club: CanvasImageSource | null;
 	background: CanvasImageSource | null;
 }
@@ -179,11 +182,11 @@ function drawWindow(ctx: CanvasRenderingContext2D, win: { x: number; y: number; 
 		ctx.fillStyle = lamp;
 		ctx.fillRect(win.x, win.y, win.w, win.h);
 
-		// The badge, large and faint, on the right
-		if (a.poolTv) {
+		// The symbol, large and faint, on the right
+		if (a.poolTvMark) {
 			const s = 560;
 			ctx.globalAlpha = 0.07;
-			ctx.drawImage(a.poolTv, win.x + win.w - s * 0.78, win.y + (win.h - s) / 2 + 20, s, s);
+			ctx.drawImage(a.poolTvMark, win.x + win.w - s * 0.78, win.y + (win.h - s) / 2 + 20, s, s);
 			ctx.globalAlpha = 1;
 		}
 	}
@@ -206,10 +209,13 @@ function drawHeader(ctx: CanvasRenderingContext2D, c: ThumbnailContent, a: Thumb
 	const gap = 20;
 	let x = EDGE + 8;
 
-	// Left: Pool TV badge, pooltv.me, club logo
+	// Left: Pool TV logo, pooltv.me, club logo
 	if (a.poolTv) {
-		ctx.drawImage(a.poolTv, x, mid - 36, 72, 72);
-		x += 72 + gap - 6;
+		const logo = size(a.poolTv);
+		const h = 34;
+		const w = (h * logo.w) / logo.h;
+		ctx.drawImage(a.poolTv, x, mid - h / 2, w, h);
+		x += w + gap - 2;
 		ctx.font = `600 22px ${SANS}`;
 		spacing(ctx, 0.4);
 		ctx.fillStyle = 'rgb(255 255 255 / 0.55)';
