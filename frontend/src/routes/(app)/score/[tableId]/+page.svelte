@@ -108,6 +108,19 @@
 	const m = $derived(table?.current_match ?? null);
 	const playing = $derived(m?.status === 'live');
 	const disabled = $derived(busy || !live.connected);
+	// An error goes away on its own, or as soon as the table moves on to another
+	// game (often scored from another device, with nobody tapping here)
+	const ERROR_MS = 6000;
+	$effect(() => {
+		if (!error) return;
+		const timer = setTimeout(() => (error = ''), ERROR_MS);
+		return () => clearTimeout(timer);
+	});
+	const gameKey = $derived(m ? `${m.id}:${m.status}` : '');
+	$effect(() => {
+		void gameKey;
+		error = '';
+	});
 	const pointsMode = $derived(m?.game_type.scoring_mode === 'points');
 	// Snooker: a tap on a side wins the frame; the frame points go in apart
 	const framesMode = $derived(m?.game_type.scoring_mode === 'frames');
