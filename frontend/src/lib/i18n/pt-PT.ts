@@ -611,9 +611,7 @@ const ptPT = {
 
 	'manage.sending': 'A enviar…',
 	'manage.reconnecting': 'Sem ligação, a reconectar… Os botões voltam quando a ligação voltar.',
-	'manage.more': 'Mais ações',
-	'manage.queueAfter': 'Depois',
-	'manage.queueMore': 'e mais {n}',
+	'manage.info': 'Informação do jogo',
 	'manage.clockSettings': 'Prolongamentos e tempo por tacada',
 	'manage.tapBreaker': 'Toque em quem sai',
 	'manage.draw': 'Sortear',

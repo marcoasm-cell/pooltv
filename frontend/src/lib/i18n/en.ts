@@ -612,9 +612,7 @@ const en: Record<Key, string> = {
 
 	'manage.sending': 'Sending…',
 	'manage.reconnecting': 'No connection, reconnecting… The buttons come back when it returns.',
-	'manage.more': 'More actions',
-	'manage.queueAfter': 'Then',
-	'manage.queueMore': 'and {n} more',
+	'manage.info': 'Game information',
 	'manage.clockSettings': 'Extensions and time per shot',
 	'manage.tapBreaker': 'Tap who breaks',
 	'manage.draw': 'Draw',

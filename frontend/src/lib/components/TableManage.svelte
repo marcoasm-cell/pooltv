@@ -9,7 +9,7 @@
   substitutions, plays, clearing the table or tracker set-up.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api, photoUrl, type ApiError } from '#lib/api.ts';
 	import ClipList from '#lib/components/ClipList.svelte';
@@ -49,8 +49,11 @@
 	let reds = $state(15);
 	let pickedId = $state<number | null>(null);
 	let showPicker = $state(false);
-	// Phones: the rare actions of the game in play (go back, X wins) behind "⋯"
-	let moreOpen = $state(false);
+	// The games after the one in play (or about to start), in a popup
+	let showAfter = $state(false);
+	// Phones: what the game is (tournament, round, rules) and the last game, behind an "i"
+	let showInfo = $state(false);
+	let subsOpen = $state(false);
 	let tournamentGames = $state<Match[]>([]);
 	let liveGames = $state<Match[]>([]);
 	let tableNames = $state<Record<number, string>>({});
@@ -79,6 +82,7 @@
 	const m = $derived(table?.current_match ?? null);
 	const playing = $derived(m?.status === 'live');
 	const last = $derived(m?.status === 'finished' ? m : null);
+	const scored = $derived(!!m && SIDES.some((side) => m[side].score !== 0 || m[side].frame_points !== 0));
 	const disabled = $derived(busy || !live.connected);
 	const pointsMode = $derived(m?.game_type.scoring_mode === 'points');
 	const framesMode = $derived(m?.game_type.scoring_mode === 'frames');
@@ -110,6 +114,19 @@
 		[match.name ?? match.tournament?.name, match.round_label?.key === 'friendly' ? null : roundLabel(match.round_label), match.team_match && match.rubber_number ? t('score.game', { n: match.rubber_number }) : null, match.game_type.name]
 			.filter((x): x is string => !!x);
 	const metaOf = (match: Match) => metaParts(match).join(' · ');
+	const infoMatch = $derived(playing ? m : nextMatch);
+	const infoLabels = $derived.by(() => {
+		const x = infoMatch;
+		if (!x) return [];
+		const target = x.team_match?.target;
+		return [
+			...metaParts(x),
+			raceLabel(x),
+			target ? `${t('newMatch.teamRaceTo')} ${target}` : null,
+			!playing && x.pool_table_id !== tableId ? whereOf(x) : null,
+			!playing && choices.length > 1 ? t(x.id === suggested?.id ? 'score.pickSuggested' : 'score.pickChosen') : null
+		].filter((label): label is string => !!label);
+	});
 	const initials = (name: string) =>
 		name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 	// Who breaks, by lot (instead of a coin)
@@ -222,9 +239,28 @@
 		foulSide = null;
 		act(`/matches/${m!.id}/score`, { side, points: pts, foul: true });
 	};
-	const undo = () => act(`/matches/${m!.id}/undo`);
 	// Started by mistake (nothing scored yet): back to the games waiting to start
 	const unstart = () => confirm(t('score.confirmUnstart')) && act(`/matches/${m!.id}/unstart`);
+	// One "go back": takes back the last result, or the start when there is none
+	async function goBack() {
+		const path = `/matches/${m!.id}/undo`;
+		if (scored) return act(path);
+		if (!pointsMode) return unstart();
+		// Points may be back at 0–0 with taps to undo (+1, -1): only the server knows
+		busy = true;
+		error = '';
+		let nothingToUndo = false;
+		try {
+			await api(`${base}${path}`, { body: {}, auth: !referee });
+			await load();
+		} catch (e) {
+			nothingToUndo = (e as ApiError).status === 422;
+			if (!nothingToUndo) error = errorMessage(e);
+		} finally {
+			busy = false;
+		}
+		if (nothingToUndo) unstart();
+	}
 	const concede = (winner: Side) => confirm(t('score.confirmConcede', { name: m![winner].name })) && act(`/matches/${m!.id}/finish`, { winner_side: winner });
 	const backToLast = (match: Match) =>
 		confirm(t('score.confirmBackToLast', { home: match.home.name, away: match.away.name })) && act(`/matches/${match.id}/undo`);
@@ -232,12 +268,12 @@
 	const start = (next: Match) =>
 		act(`/matches/${next.id}/start`, { pool_table_id: tableId, breaking_side: breaker, ...(next.game_type.scoring_mode === 'frames' ? { reds } : {}) });
 
-	// The menu closes with the game, and on a tap anywhere else
 	$effect(() => {
-		if (!playing) moreOpen = false;
+		void playing;
+		showAfter = false;
 	});
-	function closeMore(e: MouseEvent) {
-		if (moreOpen && !(e.target as Element).closest('[data-more]')) moreOpen = false;
+	function closePopups(e: KeyboardEvent) {
+		if (e.key === 'Escape') showAfter = showInfo = showPicker = false;
 	}
 
 	// Keep the screen on while a game is played (a phone at the table would go dark)
@@ -301,6 +337,156 @@
 	<span class="h-2.5 w-2.5 shrink-0 rounded-full" style:background={SIDE_COLOR[side]}></span>
 {/snippet}
 
+{#snippet infoButton()}
+	{#if infoMatch || last}
+		<button class="absolute top-3 right-3 grid h-9 w-9 place-items-center rounded-full text-gray-500 ring-1 ring-gray-200 hover:text-gray-900 sm:hidden"
+			aria-haspopup="dialog" aria-label={t('manage.info')} title={t('manage.info')} onclick={() => (showInfo = true)}>
+			<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 11v7M12 6.5v.01" /></svg>
+		</button>
+	{/if}
+{/snippet}
+
+{#snippet substitutions()}
+{#if table && canSub && fixture}
+	<!-- Team match: swap a player for the next games of a position (and the game in play) -->
+	<details bind:open={subsOpen} class="card min-w-0 p-4 sm:p-5 {playing ? 'sm:order-last lg:col-span-2' : 'mb-4'}">
+		<summary class="cursor-pointer text-lg font-semibold">{t('score.subsTitle')}</summary>
+		<p class="mt-2 mb-4 text-sm text-gray-600">{t(playing ? 'score.subsLiveHint' : 'score.subsHint')}</p>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			{#each SIDES as side (side)}
+				{@const lineup = fixture[side]?.lineup}
+				<div class="min-w-0 rounded-xl p-3 ring-1 ring-gray-200 sm:p-4">
+					<div class="mb-3 flex items-center gap-2 font-bold">{@render dot(side)}<span class="truncate">{fixture[side]?.display_name}</span></div>
+					<div class="space-y-2">
+						{#each lineup?.slots ?? [] as slot, i (i)}
+							{@const options = (lineup?.bench ?? []).filter((p) => p.reserve || p.starter_slot === i)}
+							{@const inPlay = playing && !!m?.[side].players.some((p) => p.id === slot.current.id)}
+							<div class="flex items-center gap-3">
+								<span class="w-6 font-bold text-gray-400 tabular-nums">{i + 1}º</span>
+								<span class="min-w-0 flex-1 truncate">
+									{slot.current.display_name}
+									{#if inPlay}<span class="text-xs font-semibold text-gold-700">· {t('score.subsInPlay')}</span>{/if}
+								</span>
+								{#if options.length}
+									<select class="field w-28 shrink-0 py-1 text-sm sm:w-36"value="" {disabled} onchange={(e) => substitute(side, i, e.currentTarget.value)} aria-label={t('fixture.substitute')}>
+										<option value="">{t('score.subsSwap')}</option>
+										{#each options as p (p.id)}<option value={p.id}>{p.display_name}</option>{/each}
+									</select>
+								{/if}
+							</div>
+						{/each}
+					</div>
+					{#if !lineup?.bench.length}<p class="mt-3 text-xs text-gray-500">{t('score.subsNoBench')}</p>{/if}
+				</div>
+			{/each}
+		</div>
+	</details>
+{/if}
+{/snippet}
+
+<!-- A popup: never taller than the screen, its content scrolls between the title and the close button -->
+{#snippet popup(title: string, close: () => void, content: Snippet, width = 'max-w-md', only = '')}
+	<div class="fixed inset-0 z-40 flex bg-black/50 p-3 backdrop-blur-sm sm:p-6 {only}" role="dialog" aria-modal="true" aria-label={title}
+		tabindex="-1" onclick={(e) => e.target === e.currentTarget && close()} onkeydown={closePopups}>
+		<div class="card m-auto flex max-h-full w-full min-w-0 flex-col overflow-hidden {width}">
+			<h2 class="shrink-0 px-4 pt-4 pb-2 text-lg sm:px-6 sm:pt-6">{title}</h2>
+			<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-1 sm:px-6">{@render content()}</div>
+			<div class="flex shrink-0 justify-center px-4 pt-3 pb-4 sm:px-6">
+				<button class="btn btn-ghost" onclick={close}>{t('public.close')}</button>
+			</div>
+		</div>
+	</div>
+{/snippet}
+
+{#snippet afterGame(game: Match, n: number)}
+	<span class="w-5 shrink-0 text-sm text-gray-400 tabular-nums">{n}.</span>
+	<span class="min-w-0 flex-1">
+		<span class="block font-semibold break-words">{game.home.name} <span class="font-normal text-gray-400">{t('common.vs')}</span> {game.away.name}</span>
+		{#if game.team_match}<span class="block text-sm break-words text-gray-600">{game.team_match.home.name} {t('common.vs')} {game.team_match.away.name}</span>{/if}
+		<span class="block text-xs break-words text-gray-500">{metaOf(game)} · {raceLabel(game)}</span>
+	</span>
+	{#if !playing && game.id === suggested?.id}<span class="badge shrink-0 bg-gray-100 text-gray-600">{t('score.pickSuggested')}</span>{/if}
+{/snippet}
+
+<!-- Before a game starts, a tap on one plays it next -->
+{#snippet afterContent()}
+	{@const queue = table?.queue ?? []}
+	{@const games = playing ? queue : queue.filter((x) => x.id !== nextMatch?.id)}
+	{#if !playing && games.length}<p class="mb-1 text-sm text-gray-500">{t('manage.queueTap')}</p>{/if}
+	{#each games as game (game.id)}
+		{#if playing}
+			<div class="flex gap-3 border-b border-gray-100 py-3 last:border-0">{@render afterGame(game, queue.indexOf(game) + 1)}</div>
+		{:else}
+			<button class="flex w-full gap-3 border-b border-gray-100 py-3 text-left last:border-0 hover:bg-gray-50"
+				onclick={() => ((pickedId = game.id === suggested?.id ? null : game.id), (showAfter = false))}>{@render afterGame(game, queue.indexOf(game) + 1)}</button>
+		{/if}
+	{:else}
+		<p class="py-3 text-sm text-gray-600">{t('score.noQueue')}</p>
+	{/each}
+{/snippet}
+
+<!-- Phones: what is played, and the last game (ended by mistake? go back to it) -->
+{#snippet infoContent()}
+	{#if infoMatch}
+		<ul class="divide-y divide-gray-100 text-sm text-gray-700">
+			{#each infoLabels as label, i (i)}<li class="py-2.5 break-words">{label}</li>{/each}
+		</ul>
+	{/if}
+	{#if last}
+		<div class={infoMatch ? 'mt-3 border-t border-gray-200 pt-4' : ''}>
+			{#if infoMatch}<h2 class="mb-1 text-lg">{t('score.lastGame')}</h2>{/if}
+			<p class="text-sm break-words text-gray-600">
+				{last.home.name} {singleRack(last) ? t('common.vs') : `${last.home.score} – ${last.away.score}`} {last.away.name}{last.winner_side ? ` · ${t('score.wins', { name: last[last.winner_side].name })}` : ''}
+			</p>
+			<div class="mt-3 flex flex-wrap gap-2">
+				<button class="btn btn-ghost btn-sm" {disabled} onclick={() => ((showInfo = false), backToLast(last!))}>{t('score.backToLast')}</button>
+				{#if !referee}<button class="btn btn-ghost btn-sm" {disabled} onclick={() => ((showInfo = false), clearTable())}>{t('score.clear')}</button>{/if}
+			</div>
+		</div>
+	{/if}
+{/snippet}
+
+<!-- Any game of the tournament may be played next: the queue is only a suggestion -->
+{#snippet pickerContent()}
+	<p class="mb-4 text-sm text-gray-500">{t('score.pickHint')}</p>
+	<ul class="space-y-2">
+		{#each choices as game (game.id)}
+			{@const reason = blockedReason(game)}
+			{@const current = game.id === nextMatch?.id}
+			<li>
+				<button class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-50 {current ? 'bg-gold-100 ring-gold-400' : 'ring-gray-200 hover:bg-gray-50'}"
+					disabled={!!reason && !current} aria-pressed={current} onclick={() => ((pickedId = game.id === suggested?.id ? null : game.id), (showPicker = false))}>
+					<span class="min-w-0 flex-1">
+						<span class="block truncate font-semibold">{game.home.name} <span class="text-gray-400">{t('common.vs')}</span> {game.away.name}</span>
+						<span class="block truncate text-xs text-gray-500">{#if whereOf(game)}<span class="sm:hidden">{whereOf(game)} · </span>{/if}{metaOf(game)}{reason ? ` · ${reason}` : ''}</span>
+					</span>
+					<span class="hidden shrink-0 text-xs text-gray-500 sm:inline">{whereOf(game)}</span>
+					{#if game.id === suggested?.id}<span class="badge shrink-0 bg-gray-100 text-gray-600">{t('score.pickSuggested')}</span>{/if}
+				</button>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
+{#snippet afterButton()}
+	<button class="btn btn-ghost max-sm:flex-1 max-sm:px-3! max-sm:py-3" aria-haspopup="dialog" onclick={() => (showAfter = true)}>
+		<svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></svg>
+		{t('score.later')}
+	</button>
+{/snippet}
+
+<!-- Between games, as during one: "go back" (phones only: the result that ended the last game; from sm up it is in its card) and the games after -->
+{#snippet betweenGames()}
+	{#if last || nextMatch}
+		<div class="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-gray-100 pt-4 {nextMatch ? '' : 'sm:hidden'}">
+			{#if last}
+				<button class="btn btn-ghost max-sm:flex-1 max-sm:px-3! max-sm:py-3 sm:hidden" {disabled} onclick={() => backToLast(last!)}>{t('score.unstart')}</button>
+			{/if}
+			{#if nextMatch}{@render afterButton()}{/if}
+		</div>
+	{/if}
+{/snippet}
+
 {#snippet body()}
 {#if busy}
 	<!-- A tap on its way to the server -->
@@ -314,7 +500,7 @@
 {/if}
 <!-- Phones: one line (title and state); the eyebrow and the table's live from sm up -->
 <header class="mb-4 flex flex-wrap items-center gap-3 sm:mb-6 sm:items-end">
-	{#if !referee}<a href="/tables" class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-gray-500 ring-1 ring-gray-200 transition hover:text-gray-900 sm:mb-1" aria-label={t('common.back')}>←</a>{/if}
+	{#if !referee}<a href="/dashboard" class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-gray-500 ring-1 ring-gray-200 transition hover:text-gray-900 sm:mb-1" aria-label={t('common.back')}>←</a>{/if}
 	<div class="min-w-0 flex-1">
 		<p class="eyebrow mb-1 hidden sm:block">{t(referee ? 'referee.eyebrow' : 'manage.eyebrow')}</p>
 		<div class="flex min-w-0 items-center gap-3">
@@ -353,14 +539,14 @@
 	{@const tm = m.team_match}
 	<!-- Single racks: the team score is the big one, the sides only say who plays -->
 	{@const single = singleRack(m)}
-	{@const scored = m.home.score + m.away.score + m.home.frame_points + m.away.frame_points !== 0}
 	{@const canConcede = pointsMode || m.target > 1}
 	{@const dots = !pointsMode && m.target > 1 && m.target <= 21}
 	<div class="mb-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-	<section class="card min-w-0 p-3 sm:p-5">
-		<div class="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:mb-4">
+	<section class="card relative min-w-0 p-3 sm:p-5">
+		{@render infoButton()}
+		<div class="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:mb-4 sm:min-h-0">
 			<h2 class="text-lg">{t('manage.nowPlaying')}</h2>
-			<p class="text-sm text-gray-500">{metaOf(m)} · {raceLabel(m)}</p>
+			<p class="text-sm text-gray-500 max-sm:hidden">{metaOf(m)} · {raceLabel(m)}</p>
 		</div>
 		{#if tm}
 			<p class="mb-3 flex items-center justify-center gap-2 rounded-xl bg-gray-50 px-3 py-2 text-sm sm:mb-4 sm:gap-3 sm:px-4">
@@ -455,46 +641,21 @@
 			</p>
 		{/if}
 
-		<!-- As on the scoring screen: nothing scored yet, "go back" takes the start back; undo only with something to undo.
-		     Phones: undo up front, the rare ones (go back, X wins) behind "⋯" so a thumb does not hit them -->
+		<!-- One "go back" (the last result, or the start when nothing is scored) and the games after this one.
+		     Not on phones: "X wins", which a thumb could hit -->
 		<div class="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-gray-100 pt-4 sm:mt-5">
-			{#if pointsMode || scored}
-				<button class="btn btn-ghost max-sm:flex-1 max-sm:justify-center max-sm:py-3" {disabled} onclick={undo}>{t('score.undo')}</button>
-			{/if}
-			<span class="contents max-sm:hidden">
-				{#if !scored}
-					<button class="btn btn-ghost" {disabled} onclick={unstart}>{t('score.unstart')}</button>
-				{/if}
-				{#if canConcede}
-					{#each SIDES as side (side)}
-						<button class="btn btn-ghost max-w-full min-w-0" {disabled} onclick={() => concede(side)}><span class="truncate">{t('score.wins', { name: m[side].name })}</span></button>
-					{/each}
-				{/if}
-			</span>
-			{#if !scored || canConcede}
-				<div data-more class="relative sm:hidden {pointsMode || scored ? '' : 'flex-1'}">
-					<button class="btn btn-ghost w-full justify-center px-5 py-3" aria-expanded={moreOpen} aria-label={t('manage.more')} onclick={() => (moreOpen = !moreOpen)}>
-						<!-- Alone (nothing to undo yet), it says what it is -->
-						{#if pointsMode || scored}⋯{:else}{t('manage.more')} ⋯{/if}
-					</button>
-					{#if moreOpen}
-						<div class="absolute right-0 bottom-full z-20 mb-2 w-64 max-w-[calc(100vw-2rem)] rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-gray-200">
-							{#if !scored}
-								<button class="block w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-gray-50" {disabled} onclick={() => ((moreOpen = false), unstart())}>{t('score.unstart')}</button>
-							{/if}
-							{#if canConcede}
-								{#each SIDES as side (side)}
-									<button class="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-gray-50" {disabled} onclick={() => ((moreOpen = false), concede(side))}>
-										{@render dot(side)}<span class="truncate">{t('score.wins', { name: m[side].name })}</span>
-									</button>
-								{/each}
-							{/if}
-						</div>
-					{/if}
-				</div>
+			<button class="btn btn-ghost max-sm:flex-1 max-sm:px-3! max-sm:py-3" {disabled} onclick={goBack}>{t('score.unstart')}</button>
+			{@render afterButton()}
+			{#if canConcede}
+				{#each SIDES as side (side)}
+					<button class="btn btn-ghost max-w-full min-w-0 max-sm:hidden" {disabled} onclick={() => concede(side)}><span class="truncate">{t('score.wins', { name: m[side].name })}</span></button>
+				{/each}
 			{/if}
 		</div>
 	</section>
+
+	<!-- Phones: before the shot clock; from sm up after it, across the page -->
+	{@render substitutions()}
 
 	<!-- Shot clock: a card here from lg up; on phones and tablets a bar fixed at the bottom while it is on -->
 	<div class="min-w-0 lg:sticky lg:top-4">
@@ -511,26 +672,14 @@
 	</div>
 {:else}
 	{#if last}
-		<!-- The game just played: who won, big; going back to it is rare, behind "⋯" on phones -->
-		<section class="card mb-4 p-4 sm:p-5">
+		<!-- The game just played: who won, big. Not on phones: going back to it is in the "i" there -->
+		<section class="card mb-4 p-4 max-sm:hidden sm:p-5">
 			<div class="mb-2 flex items-center justify-between gap-3">
 				<span class="text-sm font-semibold text-gray-500">{t('score.lastGame')}</span>
-				<span class="flex items-center gap-2 max-sm:hidden">
+				<span class="flex items-center gap-2">
 					<button class="btn btn-ghost btn-sm" {disabled} onclick={() => backToLast(last!)}>{t('score.backToLast')}</button>
 					{#if !referee}<button class="btn btn-ghost btn-sm" {disabled} onclick={clearTable}>{t('score.clear')}</button>{/if}
 				</span>
-				<div data-more class="relative sm:hidden">
-					<button class="grid h-9 w-9 place-items-center rounded-full text-gray-500 ring-1 ring-gray-200 hover:text-gray-900" aria-expanded={moreOpen} aria-label={t('manage.more')}
-						onclick={() => (moreOpen = !moreOpen)}>⋯</button>
-					{#if moreOpen}
-						<div class="absolute top-full right-0 z-20 mt-2 w-56 rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-gray-200">
-							<button class="block w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-gray-50" {disabled} onclick={() => ((moreOpen = false), backToLast(last!))}>{t('score.backToLast')}</button>
-							{#if !referee}
-								<button class="block w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-gray-50" {disabled} onclick={() => ((moreOpen = false), clearTable())}>{t('score.clear')}</button>
-							{/if}
-						</div>
-					{/if}
-				</div>
 			</div>
 			<div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
 				{#each SIDES as side, j (side)}
@@ -554,17 +703,16 @@
 		</section>
 	{/if}
 
-	<section class="card mb-4 min-w-0 p-4 sm:p-5">
+	<section class="card relative mb-4 min-w-0 p-4 sm:p-5">
+		{@render infoButton()}
 		{#if nextMatch}
 			{@const next = nextMatch}
 			{@const reason = blockedReason(next)}
 			{@const tmNext = next.team_match}
-			{@const queue = table.queue ?? []}
-			{@const after = queue.filter((x) => x.id !== next.id).slice(0, 5)}
 			<!-- What it is, as small chips -->
 			<div class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
 				<h2 class="text-lg">{t('manage.next')}</h2>
-				<span class="flex min-w-0 flex-wrap gap-1.5">
+				<span class="flex min-w-0 flex-wrap gap-1.5 max-sm:hidden">
 					{#each [...metaParts(next), raceLabel(next), next.pool_table_id !== tableId ? whereOf(next) : null].filter(Boolean) as chip (chip)}
 						<span class="badge max-w-full truncate bg-gray-100 text-gray-600">{chip}</span>
 					{/each}
@@ -651,29 +799,7 @@
 				</button>
 			</div>
 
-			{#if after.length}
-				<!-- What comes after: a tap plays one of them next -->
-				<div class="mt-4 border-t border-gray-100 pt-4">
-					<p class="mb-1 text-sm font-semibold text-gray-700">{t('manage.queueAfter')}</p>
-					<p class="mb-2 text-xs text-gray-500">{t('manage.queueTap')}</p>
-					<ol class="-mx-2 space-y-0.5 text-sm">
-						{#each after as game (game.id)}
-							<li>
-								<button class="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-gray-50"
-									onclick={() => (pickedId = game.id === suggested?.id ? null : game.id)}>
-									<span class="w-5 shrink-0 text-gray-400 tabular-nums">{queue.indexOf(game) + 1}.</span>
-									<span class="min-w-0 flex-1 truncate">{game.home.name} <span class="text-gray-400">{t('common.vs')}</span> {game.away.name}</span>
-									{#if game.id === suggested?.id}<span class="badge shrink-0 bg-gray-100 text-gray-600">{t('score.pickSuggested')}</span>{/if}
-									<span class="hidden shrink-0 text-xs text-gray-500 sm:inline">{raceLabel(game)}</span>
-								</button>
-							</li>
-						{/each}
-					</ol>
-					{#if queue.length - 1 > after.length}
-						<p class="mt-1.5 text-xs text-gray-500">{t('manage.queueMore', { n: queue.length - 1 - after.length })}</p>
-					{/if}
-				</div>
-			{/if}
+			{@render betweenGames()}
 		{:else if referee}
 			<!-- Nothing to play here yet: the page follows the table on its own -->
 			<div class="flex flex-col items-center gap-2 py-8 text-center">
@@ -691,45 +817,12 @@
 				<a class="btn btn-dark btn-sm" href="/matches/new?table={tableId}">{t('nav.newMatch')}</a>
 			</div>
 		{/if}
+		{#if !nextMatch}{@render betweenGames()}{/if}
 	</section>
 	{#if nextMatch}<div class="h-24 sm:hidden"></div>{/if}
 {/if}
 
-{#if table && canSub && fixture}
-	<!-- Team match: swap a player for the next games of a position (and the game in play) -->
-	<details class="card mb-4 min-w-0 p-4 sm:p-5">
-		<summary class="cursor-pointer text-lg font-semibold">{t('score.subsTitle')}</summary>
-		<p class="mt-2 mb-4 text-sm text-gray-600">{t(playing ? 'score.subsLiveHint' : 'score.subsHint')}</p>
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-			{#each SIDES as side (side)}
-				{@const lineup = fixture[side]?.lineup}
-				<div class="min-w-0 rounded-xl p-3 ring-1 ring-gray-200 sm:p-4">
-					<div class="mb-3 flex items-center gap-2 font-bold">{@render dot(side)}<span class="truncate">{fixture[side]?.display_name}</span></div>
-					<div class="space-y-2">
-						{#each lineup?.slots ?? [] as slot, i (i)}
-							{@const options = (lineup?.bench ?? []).filter((p) => p.reserve || p.starter_slot === i)}
-							{@const inPlay = playing && !!m?.[side].players.some((p) => p.id === slot.current.id)}
-							<div class="flex items-center gap-3">
-								<span class="w-6 font-bold text-gray-400 tabular-nums">{i + 1}º</span>
-								<span class="min-w-0 flex-1 truncate">
-									{slot.current.display_name}
-									{#if inPlay}<span class="text-xs font-semibold text-gold-700">· {t('score.subsInPlay')}</span>{/if}
-								</span>
-								{#if options.length}
-									<select class="field w-28 shrink-0 py-1 text-sm sm:w-36"value="" {disabled} onchange={(e) => substitute(side, i, e.currentTarget.value)} aria-label={t('fixture.substitute')}>
-										<option value="">{t('score.subsSwap')}</option>
-										{#each options as p (p.id)}<option value={p.id}>{p.display_name}</option>{/each}
-									</select>
-								{/if}
-							</div>
-						{/each}
-					</div>
-					{#if !lineup?.bench.length}<p class="mt-3 text-xs text-gray-500">{t('score.subsNoBench')}</p>{/if}
-				</div>
-			{/each}
-		</div>
-	</details>
-{/if}
+{#if !playing}{@render substitutions()}{/if}
 
 {#if !referee && m?.clips?.length}
 	<!-- Plays saved from the table's YouTube live -->
@@ -739,39 +832,18 @@
 	</section>
 {/if}
 
+{#if showAfter && (playing || nextMatch)}
+	{@render popup(t('score.upNext'), () => (showAfter = false), afterContent)}
+{/if}
+{#if showInfo && (infoMatch || last)}
+	{@render popup(t(playing ? 'manage.nowPlaying' : infoMatch ? 'manage.next' : 'score.lastGame'), () => (showInfo = false), infoContent, 'max-w-md', 'sm:hidden')}
+{/if}
 {#if showPicker && !playing && choices.length > 1}
-	<!-- Any game of the tournament may be played next: the queue is only a suggestion -->
-	<div class="fixed inset-0 z-40 flex overflow-y-auto overscroll-contain bg-black/50 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t('score.pickTitle')}
-		tabindex="-1" onclick={(e) => e.target === e.currentTarget && (showPicker = false)} onkeydown={(e) => e.key === 'Escape' && (showPicker = false)}>
-		<div class="card m-auto w-full max-w-2xl min-w-0 p-4 sm:p-6">
-			<h2 class="mb-1 text-lg">{t('score.pickTitle')}</h2>
-			<p class="mb-4 text-sm text-gray-500">{t('score.pickHint')}</p>
-			<ul class="space-y-2">
-				{#each choices as game (game.id)}
-					{@const reason = blockedReason(game)}
-					{@const current = game.id === nextMatch?.id}
-					<li>
-						<button class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-50 {current ? 'bg-gold-100 ring-gold-400' : 'ring-gray-200 hover:bg-gray-50'}"
-							disabled={!!reason && !current} aria-pressed={current} onclick={() => ((pickedId = game.id === suggested?.id ? null : game.id), (showPicker = false))}>
-							<span class="min-w-0 flex-1">
-								<span class="block truncate font-semibold">{game.home.name} <span class="text-gray-400">{t('common.vs')}</span> {game.away.name}</span>
-								<span class="block truncate text-xs text-gray-500">{#if whereOf(game)}<span class="sm:hidden">{whereOf(game)} · </span>{/if}{metaOf(game)}{reason ? ` · ${reason}` : ''}</span>
-							</span>
-							<span class="hidden shrink-0 text-xs text-gray-500 sm:inline">{whereOf(game)}</span>
-							{#if game.id === suggested?.id}<span class="badge shrink-0 bg-gray-100 text-gray-600">{t('score.pickSuggested')}</span>{/if}
-						</button>
-					</li>
-				{/each}
-			</ul>
-			<div class="mt-5 flex justify-center">
-				<button class="btn btn-ghost" onclick={() => (showPicker = false)}>{t('public.close')}</button>
-			</div>
-		</div>
-	</div>
+	{@render popup(t('score.pickTitle'), () => (showPicker = false), pickerContent, 'max-w-2xl')}
 {/if}
 {/snippet}
 
-<svelte:window onclick={closeMore} />
+<svelte:window onkeydown={closePopups} />
 
 {#if referee}
 	<Shell {branding} status={live.status}>{@render body()}</Shell>
