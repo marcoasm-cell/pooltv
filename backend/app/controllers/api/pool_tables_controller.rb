@@ -7,7 +7,7 @@ class Api::PoolTablesController < ApplicationController
   end
 
   def show
-    queue = @table.queue.to_a
+    queue = @table.upcoming
     # The referee QR code of the scoring screen (any user who can score it)
     render json: TableSerializer.call(@table, admin: current_user.manager?, queue:, live: true)
               .merge(queue: queue.map { |m| MatchSerializer.call(m) }, referee_token: @table.referee_token)
@@ -21,7 +21,6 @@ class Api::PoolTablesController < ApplicationController
 
   def update
     @table.update!(table_params)
-    Tournament.fill_free_tables!(current_account) if @table.saved_change_to_active?
     render json: TableSerializer.call(@table, admin: true, live: true)
   end
 
@@ -30,8 +29,6 @@ class Api::PoolTablesController < ApplicationController
 
     @table.update!(current_match: nil)
     @table.destroy!
-    # Its unplayed tournament games go to the other free tables
-    Tournament.fill_free_tables!(current_account)
     head :no_content
   end
 

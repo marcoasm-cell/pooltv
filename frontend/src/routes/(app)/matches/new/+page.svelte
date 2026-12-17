@@ -64,9 +64,6 @@
 		else teamTables.push(id);
 	}
 
-	// Which table of a team match a game goes to
-	const tableOf = (game: number) => tables.find((x) => x.id === teamTables[game % teamTables.length])?.name;
-
 	const perSide = $derived(form.kind === 'doubles' ? 2 : 1);
 	const playerById = $derived(new Map(players.map((p) => [p.id, p])));
 	const teamById = $derived(new Map(teams.map((x) => [x.id, x])));
@@ -359,7 +356,7 @@
 								<span class="block text-xs font-normal {busy ? 'text-red-600' : 'text-gray-500'}">{busy ? t('newMatch.playing') : t('common.free')}</span>
 							</span>
 							{#if form.kind === 'team' && n >= 0}
-								<span class="absolute -top-2 -right-2 grid h-6 w-6 place-items-center rounded-full bg-black text-xs font-bold text-gold-300 shadow">{n + 1}</span>
+								<span class="absolute -top-2 -right-2 grid h-6 w-6 place-items-center rounded-full bg-black text-xs font-bold text-gold-300 shadow">✓</span>
 							{/if}
 						</button>
 					{:else}
@@ -542,9 +539,6 @@
 										<span class="flex-1 truncate font-medium">
 											<span class="font-mono text-xs" style:color={sideColor('away')}>{g.a + 1}º</span> {nameOf(picked.away[g.a])}
 										</span>
-										{#if teamTables.length > 1}
-											<span class="rounded bg-white px-1.5 text-[10px] font-semibold text-gray-500 ring-1 ring-gray-200">{tableOf(g.n)}</span>
-										{/if}
 									</li>
 								{/each}
 							</ol>

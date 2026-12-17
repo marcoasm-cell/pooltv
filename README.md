@@ -55,7 +55,7 @@ the tablet and open it to install (allow installing from that source when asked)
 | Concept | Meaning |
 |---|---|
 | **Account** | A club or venue. Everything belongs to one account. |
-| **Pool table** | A physical table. Each one has its own OBS link and a *current match*. |
+| **Pool table** | A physical table. Each one has its own OBS link and a *current match*. The tables chosen for a tournament all suggest its next unplayed game; a game is only tied to a table once it starts there (or when set by hand). |
 | **Game type** | Portuguese Pool, 8-Ball, 9-Ball, 10-Ball, Blackball, Straight Pool, One-Pocket, Bank Pool (built-in), plus custom ones per account. Scored by **racks** (race to N) or **points** (first to N, fouls take points off). Each game type has a break rule: alternate, winner breaks or loser breaks. |
 | **Tournament** | Individual (player vs player) or team (team vs team). Formats: single elimination, double elimination (with an optional grand-final reset), round robin, or a friendly (a single team match or game). |
 | **Fixture** | One pairing in a tournament: entry vs entry. Byes resolve as walkovers. |

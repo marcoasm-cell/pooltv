@@ -1,12 +1,12 @@
 module TableSerializer
   module_function
 
-  # queue: the table's queue already loaded, to avoid querying it again (its
+  # queue: PoolTable#upcoming already loaded, to avoid querying it again (its
   # matches get preloaded here, together with the current match)
   # live: with the table's YouTube live (signed-in clients only, never the
   # public overlay endpoints)
   def call(table, admin: false, queue: nil, live: false)
-    queue ||= table.queue.limit(1).to_a
+    queue ||= table.upcoming.first(1)
     Match.preload_for_serializer([ table.current_match, *queue ])
     up_next = queue.first
     data = {

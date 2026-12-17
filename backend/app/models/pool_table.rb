@@ -23,9 +23,33 @@ class PoolTable < ApplicationRecord
     account.overlay_config.merge(overlay_settings || {})
   end
 
-  # Matches waiting to be played on this table, in order
+  # Matches put on this table by hand, waiting to be played, in order
   def queue
     matches.where(status: "scheduled").order(:queue_position, :id)
+  end
+
+  # Games without a table of the running tournaments that chose this one: any
+  # of their tables may play them
+  def open_matches
+    return Match.none unless active
+
+    tournaments = Tournament.where(account_id:, status: "running").where("pool_table_ids @> ?", [ id ].to_json)
+    Match.where(status: "scheduled", pool_table_id: nil, fixture_id: Fixture.where(tournament_id: tournaments.select(:id)).select(:id))
+         .order(:fixture_id, :rubber_number, :id)
+  end
+
+  # What to play next here, the first being the suggestion: the matches put on
+  # this table, then the open ones in the order of the draw, leaving for last
+  # those that cannot start now (a player in another game, no lineup yet)
+  def upcoming
+    open = open_matches.includes(:match_players).to_a
+    return queue.to_a if open.empty?
+
+    busy = MatchPlayer.joins(:match).where(matches: { account_id:, status: "live" }).pluck(:player_id).to_set
+    ready, waiting = open.partition do |m|
+      m.lineup_complete? && m.match_players.none? { |mp| busy.include?(mp.player_id) }
+    end
+    queue.to_a + ready + waiting
   end
 
   # The tracker can follow the balls: the 4 corners of the cloth are known

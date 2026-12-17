@@ -9,12 +9,12 @@ class Api::RefereeController < ApplicationController
 
   # The table as the scoring screen loads it, with its queue
   def show
-    queue = @table.queue.to_a
+    queue = @table.upcoming
     render json: TableSerializer.call(@table, queue:)
               .merge(queue: queue.map { |m| MatchSerializer.call(m) }, branding: BrandingSerializer.call(@table.account))
   end
 
-  # { breaking_side, reds }: a game queued on this table
+  # { breaking_side, reds }: a game waiting for this table
   def start
     @match.start!(table: @table, breaking_side: params[:breaking_side].presence || @match.breaking_side,
                   reds: params[:reds].presence&.to_i || @match.reds)
@@ -62,13 +62,14 @@ class Api::RefereeController < ApplicationController
     @table = PoolTable.find_by!(referee_token: params[:token].to_s)
   end
 
-  # Only the games of this table: the one on it (live, or just finished) and its queue
+  # Only the games of this table: the one on it (live, or
+  # just finished), its queue and the tournament games it may play
   def set_match
     id = params[:id].to_i
     @match = if @table.current_match_id == id
-               @table.current_match
-             else
-               @table.matches.find(id)
-             end
+      @table.current_match
+    else
+      @table.matches.find_by(id:) || @table.open_matches.find(id)
+    end
   end
 end

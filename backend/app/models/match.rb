@@ -53,6 +53,10 @@ class Match < ApplicationRecord
   validates :breaking_side, :winner_side, inclusion: { in: SIDES }, allow_nil: true
   validate :pool_table_same_account
 
+  # Whether the suggestions of its tournament's tables may change with it (a
+  # transaction may save it several times, so not just the last save)
+  after_save { @suggestions_changed ||= previously_new_record? || saved_change_to_status? || saved_change_to_pool_table_id? }
+  after_destroy { @suggestions_changed = true }
   after_commit :broadcast
 
   def self.other_side(side)
@@ -114,6 +118,10 @@ class Match < ApplicationRecord
 
   def side_players(side)
     match_players.select { |mp| mp.side == side }.map(&:player)
+  end
+
+  def lineup_complete?
+    SIDES.all? { |side| match_players.count { |mp| mp.side == side } == players_per_side }
   end
 
   def players_per_side
@@ -188,15 +196,14 @@ class Match < ApplicationRecord
               started_at: started_at || now, finished_at: ended_at || now, queue_position: nil)
       fixture&.match_started!
       fixture&.match_finished!
-      Tournament.fill_free_tables!(account)
     end
     self
   end
 
   # Clears the result (admins) so the game can be played again: it goes back
   # to scheduled with no score. A fixture it had decided is reopened first,
-  # which fails once what it fed has started. A game being played stays on
-  # its table, first in the queue; a finished one waits for a free table.
+  # which fails once what it fed has started. A game being played goes
+  # back to waiting (see waiting_table); a finished one is left without a table.
   def clear_result!
     raise Errors::InvalidState, I18n.t("app_errors.no_result") unless live? || finished?
     raise Errors::InvalidState, I18n.t("app_errors.tournament_ended") if tournament&.ended_early
@@ -208,14 +215,13 @@ class Match < ApplicationRecord
         fixture&.reopen_for!(self)
       end
       match_events.active.update_all(undone_at: Time.current)
-      table = pool_table
+      table = waiting_table
       first = table && table.queue.where.not(id:).minimum(:queue_position)
-      update!(status: "scheduled", winner_side: nil, started_at: nil, finished_at: nil,
+      update!(status: "scheduled", pool_table: table, winner_side: nil, started_at: nil, finished_at: nil,
               home_score: 0, away_score: 0, home_frame_points: 0, away_frame_points: 0,
               queue_position: table && (first || 1) - 1)
       PoolTable.where(current_match_id: id).find_each { |t| t.update!(current_match: nil) }
       fixture&.match_unstarted!
-      Tournament.fill_free_tables!(account)
     end
     self
   end
@@ -230,7 +236,6 @@ class Match < ApplicationRecord
       update!(pool_table: table, queue_position: table && (table.queue.maximum(:queue_position).to_i + 1))
       if previous && previous != table
         previous.update!(current_match: nil) if previous.current_match_id == id
-        Tournament.fill_free_tables!(account)
       end
     end
   end
@@ -250,13 +255,14 @@ class Match < ApplicationRecord
       raise Errors::InvalidState, I18n.t("app_errors.player_busy", player: busy.player.display_name, table: busy.match.pool_table&.name || I18n.t("app_errors.another_table"))
     end
 
-    previous = pool_table
     transaction do
+      # Several tables may suggest the same game: only one of them starts it
+      lock!
+      raise Errors::InvalidState, I18n.t("app_errors.match_status", status: I18n.t("match_statuses.#{status}")) unless scheduled?
+
       update!(pool_table: table, status: "live", started_at: Time.current, queue_position: nil, breaking_side:, reds:)
       table.update!(current_match: self)
       fixture&.match_started!
-      # Played somewhere else: the table it was given is free again
-      Tournament.fill_free_tables!(account) if previous && previous != table
     end
   end
 
@@ -317,8 +323,8 @@ class Match < ApplicationRecord
     self
   end
 
-  # Takes back a start made by mistake: the match goes back to scheduled,
-  # first in the queue of its table. Only before anything was scored.
+  # Takes back a start made by mistake: the match goes back to scheduled
+  # (see waiting_table). Only before anything was scored.
   def unstart!
     raise Errors::InvalidState, I18n.t("app_errors.match_not_live") unless live?
     raise Errors::InvalidState, I18n.t("app_errors.tournament_ended") if tournament&.ended_early
@@ -328,9 +334,10 @@ class Match < ApplicationRecord
       raise Errors::InvalidState, I18n.t("app_errors.unstart_after_score") if match_events.active.exists?
 
       table = pool_table
-      first = table && table.queue.where.not(id:).minimum(:queue_position)
-      update!(status: "scheduled", started_at: nil, home_score: 0, away_score: 0,
-              home_frame_points: 0, away_frame_points: 0, queue_position: table && (first || 1) - 1)
+      waiting = waiting_table
+      first = waiting && waiting.queue.where.not(id:).minimum(:queue_position)
+      update!(status: "scheduled", pool_table: waiting, started_at: nil, home_score: 0, away_score: 0,
+              home_frame_points: 0, away_frame_points: 0, queue_position: waiting && (first || 1) - 1)
       table.update!(current_match: nil) if table && table.current_match_id == id
       fixture&.match_unstarted!
     end
@@ -345,12 +352,16 @@ class Match < ApplicationRecord
     transaction do
       update!(status: "finished", winner_side:, finished_at: Time.current)
       fixture&.match_finished!
-      # Its table is free: the next game of a tournament goes there
-      Tournament.fill_free_tables!(account)
     end
   end
 
   private
+
+  # Where a game taken back from play waits: on no table when its tournament's
+  # tables suggest it anyway, else first in the queue of the table it was on
+  def waiting_table
+    pool_table unless pool_table_id && tournament&.pool_table_ids&.include?(pool_table_id)
+  end
 
   # Snooker: points (pots, or fouls given to the opponent) of the frame in
   # play. They never end the frame: the scorer taps the side that won it.
@@ -427,10 +438,6 @@ class Match < ApplicationRecord
                .first
   end
 
-  def lineup_complete?
-    SIDES.all? { |side| side_players(side).size == players_per_side }
-  end
-
   # Players allowed on a side: the team roster in team tournaments, the entry
   # player in individual tournaments, any account player in standalone matches.
   def lineup_pool(side)
@@ -446,6 +453,7 @@ class Match < ApplicationRecord
   end
 
   def broadcast
-    Broadcaster.match(self)
+    suggestions, @suggestions_changed = @suggestions_changed, false
+    Broadcaster.match(self, suggestions:)
   end
 end

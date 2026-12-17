@@ -1,10 +1,13 @@
-<!-- Lower-third scoreboard of one table: team bar, players, score, break -->
+<!--
+  Lower-third scoreboard of one table: team bar, players, score, break.
+  Team match of single racks: the team score is the main one, with the players in a line under it.
+-->
 <script lang="ts">
 	import { fly, fade } from 'svelte/transition';
 	import { t } from '../i18n/index.svelte.ts';
-	import type { Match, ShotClockState } from '../types.ts';
+	import type { Match, ShotClockState, Side } from '../types.ts';
 	import { useShotClock } from '../shotClock.svelte.ts';
-	import { matchCaption, raceLabel, sideName, teamTargetLabel, winnerName } from './state.svelte.ts';
+	import { gameLabel, matchCaption, playersHidden, raceLabel, sideName, singleRack, teamTargetLabel, winnerName } from './state.svelte.ts';
 
 	let {
 		match,
@@ -28,17 +31,27 @@
 	const showClock = $derived(view === 'live' && match.status === 'live' && !!shotClock?.on);
 
 	const tm = $derived(match.team_match);
-	const meta = $derived(matchCaption(match, tableName));
+	const single = $derived(singleRack(match));
+	const teamMain = $derived(single && showTeams);
+	const meta = $derived(matchCaption(match, tableName, !single));
 	// Snooker: the points of the frame in play, while it is played
 	const framePoints = $derived(match.game_type.scoring_mode === 'frames' && match.status === 'live');
 </script>
+
+{#snippet breakDot(side: Side)}
+	{#if match.status === 'live'}<span class="break" class:on={match.breaking_side === side}></span>{/if}
+{/snippet}
+
+{#snippet points(side: Side)}
+	{#if framePoints}<span class="frame-pts">{match[side].frame_points}</span>{/if}
+{/snippet}
 
 <div class="board" in:fly={{ y: 60, duration: 450 }} out:fade={{ duration: 300 }}>
 	{#if view === 'winner'}
 		<div class="banner" in:fly={{ y: 20, duration: 400 }}>{t('overlay.winner', { name: winnerName(match) })}</div>
 	{/if}
 
-	{#if tm && showTeams}
+	{#if tm && showTeams && !single}
 		<div class="teams">
 			<span class="team" style:--team="#1e5aa8">{tm.home.name}</span>
 			<span class="team-score">{tm.home.score}</span>
@@ -48,24 +61,51 @@
 		</div>
 	{/if}
 
-	<div class="main">
-		<div class="name home" class:winner={match.winner_side === 'home'}>
-			{#if match.status === 'live'}<span class="break" class:on={match.breaking_side === 'home'}></span>{/if}
-			<span class="txt">{sideName(match, 'home')}</span>
-			{#if framePoints}<span class="frame-pts">{match.home.frame_points}</span>{/if}
+	{#if tm && teamMain}
+		<!-- Single racks: the score that counts is the teams', the players go under it -->
+		<div class="main">
+			<div class="name home"><span class="txt">{tm.home.name}</span></div>
+			{#key tm.home.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{tm.home.score}</div>{/key}
+			<div class="race">
+				<span>{teamTargetLabel(tm)}</span>
+				<small>{match.game_type.name}</small>
+			</div>
+			{#key tm.away.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{tm.away.score}</div>{/key}
+			<div class="name away"><span class="txt">{tm.away.name}</span></div>
 		</div>
-		{#key match.home.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{match.home.score}</div>{/key}
-		<div class="race">
-			<span>{raceLabel(match)}</span>
-			<small>{match.game_type.name}</small>
+		<div class="players">
+			<div class="player home" class:winner={match.winner_side === 'home'}>
+				{@render breakDot('home')}
+				{#if !playersHidden(match)}<span class="txt">{match.home.name}</span>{/if}
+				{@render points('home')}
+			</div>
+			<span class="game">{gameLabel(match)}</span>
+			<div class="player away" class:winner={match.winner_side === 'away'}>
+				{@render points('away')}
+				{#if !playersHidden(match)}<span class="txt">{match.away.name}</span>{/if}
+				{@render breakDot('away')}
+			</div>
 		</div>
-		{#key match.away.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{match.away.score}</div>{/key}
-		<div class="name away" class:winner={match.winner_side === 'away'}>
-			{#if framePoints}<span class="frame-pts">{match.away.frame_points}</span>{/if}
-			<span class="txt">{sideName(match, 'away')}</span>
-			{#if match.status === 'live'}<span class="break" class:on={match.breaking_side === 'away'}></span>{/if}
+	{:else}
+		<div class="main" class:no-score={single}>
+			<div class="name home" class:winner={match.winner_side === 'home'}>
+				{@render breakDot('home')}
+				<span class="txt">{sideName(match, 'home')}</span>
+				{@render points('home')}
+			</div>
+			{#if !single}{#key match.home.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{match.home.score}</div>{/key}{/if}
+			<div class="race">
+				<span>{single ? gameLabel(match) : raceLabel(match)}</span>
+				<small>{match.game_type.name}</small>
+			</div>
+			{#if !single}{#key match.away.score}<div class="score" in:fly={{ y: -18, duration: 250 }}>{match.away.score}</div>{/key}{/if}
+			<div class="name away" class:winner={match.winner_side === 'away'}>
+				{@render points('away')}
+				<span class="txt">{sideName(match, 'away')}</span>
+				{@render breakDot('away')}
+			</div>
 		</div>
-	</div>
+	{/if}
 
 	{#if showClock}
 		<div class="shot-clock" class:warn={!clock.expired && clock.remaining <= 10} class:expired={clock.expired}
@@ -178,6 +218,45 @@
 			inset 0 0 0 1px rgb(255 255 255 / 0.08),
 			inset 0 2px 0 var(--accent, #f8c045);
 		background: rgb(8 8 8 / 0.94);
+	}
+	/* Single racks with the team score shown elsewhere: just who plays */
+	.main.no-score {
+		grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr);
+	}
+	/* Who is playing, under the team score */
+	.players {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+		align-items: center;
+		gap: 18px;
+		box-sizing: border-box;
+		max-width: calc(100% - 40px);
+		padding: 7px 22px;
+		border-radius: 0 0 12px 12px;
+		background: rgb(8 8 8 / 0.88);
+		font-size: 22px;
+		font-weight: 600;
+	}
+	.player {
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		white-space: nowrap;
+	}
+	.player.home {
+		justify-content: flex-end;
+	}
+	.player.winner {
+		color: var(--accent, #f8c045);
+	}
+	.game {
+		font-size: 15px;
+		font-weight: 500;
+		opacity: 0.65;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		white-space: nowrap;
 	}
 	.name {
 		min-width: 0;
@@ -302,6 +381,17 @@
 			height: 64px;
 			border-radius: 12px;
 		}
+		.main.no-score {
+			grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr);
+		}
+		.players {
+			gap: 14px;
+			padding: 6px 16px;
+			font-size: 18px;
+		}
+		.game {
+			font-size: 13px;
+		}
 		.name {
 			gap: 10px;
 			padding: 0 14px;
@@ -342,6 +432,18 @@
 			grid-template-columns: minmax(0, 1fr) 50px 84px 50px minmax(0, 1fr);
 			height: 52px;
 			border-radius: 10px;
+		}
+		.main.no-score {
+			grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr);
+		}
+		.players {
+			gap: 10px;
+			max-width: calc(100% - 20px);
+			padding: 4px 12px;
+			font-size: 15px;
+		}
+		.game {
+			font-size: 11px;
 		}
 		.name {
 			gap: 8px;

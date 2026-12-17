@@ -30,20 +30,34 @@ export function tableView(table: PoolTable | null, config: OverlayConfig, now: n
 	return config.idle_mode === 'waiting' ? 'waiting' : 'hidden';
 }
 
+/**
+ * A game of a team match played as a single rack: its own score says nothing (0–0, then 1–0),
+ * so the team score takes its place and the players only show who is on and who won.
+ */
+export function singleRack(m: Match) {
+	return !!m.team_match && m.target === 1 && m.game_type.scoring_mode !== 'points';
+}
+
+/** "Game 9" of a team match */
+export function gameLabel(m: Match) {
+	return m.rubber_number ? t('score.game', { n: m.rubber_number }) : t('common.singleGame');
+}
+
 export function raceLabel(m: Match) {
-	if (m.team_match && m.target === 1 && m.game_type.scoring_mode !== 'points') return t('common.singleGame');
+	if (singleRack(m)) return t('common.singleGame');
 	return m.game_type.scoring_mode === 'points' ? t('common.toPoints', { n: m.target }) : t('common.raceTo', { n: m.target });
 }
 
 /**
  * Caption of a match on the overlays: its name (or its tournament's), the round and the rubber.
  * A standalone team match is stored as a "friendly" tournament; that round name means nothing on air.
+ * `withGame` off: without the rubber, where the scoreboard already says which game it is.
  */
-export function matchCaption(m: Match, tableName?: string) {
+export function matchCaption(m: Match, tableName?: string, withGame = true) {
 	return [
 		m.name ?? m.tournament?.name,
 		m.round_label?.key === 'friendly' ? null : roundLabel(m.round_label),
-		m.team_match && m.rubber_number ? t('overlay.rubber', { n: m.rubber_number }) : null,
+		withGame && m.team_match && m.rubber_number ? t('overlay.rubber', { n: m.rubber_number }) : null,
 		tableName
 	]
 		.filter(Boolean)

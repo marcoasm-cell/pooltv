@@ -51,7 +51,7 @@ class PublicPagesTest < ActionDispatch::IntegrationTest
     match = json.dig("tournament", "fixtures").flat_map { _1["matches"] }.first
     assert_equal tour["public_token"], Match.find(match["id"]).tournament.public_token
 
-    post "/api/matches/#{match["id"]}/start", params: { breaking_side: "home" }, headers: @auth
+    post "/api/matches/#{match["id"]}/start", params: { breaking_side: "home", pool_table_id: @table["id"] }, headers: @auth
     assert_broadcasts("public:tournament:#{tour["id"]}", 1) do
       post "/api/matches/#{match["id"]}/score", params: { side: "home" }, headers: @auth
     end

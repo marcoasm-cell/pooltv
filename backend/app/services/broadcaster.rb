@@ -29,8 +29,10 @@ module Broadcaster
     send_table(table)
   end
 
-  def match(match)
+  # suggestions: the tables of its tournament may have another game to suggest
+  def match(match, suggestions: false)
     table_ids = [ match.pool_table_id, match.pool_table_id_before_last_save ].compact
+    table_ids |= match.tournament&.pool_table_ids.to_a if suggestions
     if pending
       pending[:table_ids].merge(table_ids)
       pending[:matches][match.id] = match # a destroyed one only for the tables it was on

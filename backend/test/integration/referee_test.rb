@@ -62,6 +62,22 @@ class RefereeTest < ActionDispatch::IntegrationTest
     assert_equal "scheduled", elsewhere.reload.status
   end
 
+  test "starts a game of a tournament that chose its table, not of others" do
+    mine, theirs = [ @table, @other ].map do |t|
+      tour = @club.tournaments.create!(name: "Open", game_type: @nine, format: "round_robin", pool_table_ids: [ t.id ])
+      2.times { |i| tour.entries.create!(player: @club.players.create!(name: "P#{t.id}-#{i}"), seed: i + 1) }
+      tour.start!
+      tour.fixtures.first.matches.first
+    end
+    get path
+    assert_equal [ mine.id ], json["queue"].map { _1["id"] }
+    post path("/matches/#{theirs.id}/start")
+    assert_response :not_found
+    post path("/matches/#{mine.id}/start")
+    assert_response :success
+    assert_equal @table.id, mine.reload.pool_table_id
+  end
+
   test "unknown or old tokens are refused" do
     get "/api/referee/nope"
     assert_response :not_found

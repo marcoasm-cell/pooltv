@@ -180,12 +180,19 @@ class ApiFlowTest < ActionDispatch::IntegrationTest
     end
     post "/api/tournaments/#{tour["id"]}/start", headers: @auth
     assert_response :success
-    # One game per free table
-    assert_equal [ t1["id"], t2["id"] ].sort, Match.where.not(pool_table_id: nil).pluck(:pool_table_id).sort
+    # No game is tied to a table; both suggest the first
+    assert_empty Match.where.not(pool_table_id: nil)
+    [ t1, t2 ].each do |x|
+      get "/api/pool_tables/#{x["id"]}", headers: @auth
+      assert_equal Match.minimum(:id), json["queue"].first["id"]
+      assert_equal json["queue"].first["id"], json["next_match"]["id"]
+    end
 
     patch "/api/tournaments/#{tour["id"]}", params: { pool_table_ids: [] }, headers: @auth, as: :json
     assert_response :success
     assert_equal [], json["pool_table_ids"]
+    get "/api/pool_tables/#{t1["id"]}", headers: @auth
+    assert_empty json["queue"]
   end
 
   test "a tournament can be archived and brought back, but not while running" do

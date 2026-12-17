@@ -15,7 +15,7 @@
 	import QrBadge from '#lib/overlay/QrBadge.svelte';
 	import { publicUrl } from '#lib/public/links.ts';
 	import Scoreboard from '#lib/overlay/Scoreboard.svelte';
-	import { matchCaption, tableView, upNextLabel, useClock } from '#lib/overlay/state.svelte.ts';
+	import { matchCaption, singleRack, tableView, upNextLabel, useClock } from '#lib/overlay/state.svelte.ts';
 	import { applyThemeColor } from '#lib/overlay/theme.ts';
 	import type { Branding, PoolTable } from '#lib/types.ts';
 
@@ -33,7 +33,7 @@
 	const switchedOff = $derived(table?.overlay.visible === false || table?.overlay.visible === 'false');
 
 	const match = $derived(view === 'live' || view === 'winner' ? table?.current_match : null);
-	const meta = $derived(match ? matchCaption(match) : '');
+	const meta = $derived(match ? matchCaption(match, undefined, !singleRack(match)) : '');
 	// QR code to the match's public page (or its tournament's), in the corner away from the scoreboard
 	const qr = $derived(
 		match && table?.overlay.show_qr !== false && page.url.searchParams.get('qr') !== '0' ? publicUrl(match) : null

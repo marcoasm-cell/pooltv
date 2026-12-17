@@ -18,7 +18,7 @@
 	import QrBadge from '#lib/overlay/QrBadge.svelte';
 	import { publicUrl } from '#lib/public/links.ts';
 	import Scoreboard from '#lib/overlay/Scoreboard.svelte';
-	import { raceLabel, sideName, tableView, teamTargetLabel, upNextLabel, useClock, winnerName } from '#lib/overlay/state.svelte.ts';
+	import { gameLabel, raceLabel, sideName, singleRack, tableView, teamTargetLabel, upNextLabel, useClock, winnerName } from '#lib/overlay/state.svelte.ts';
 	import { applyThemeColor } from '#lib/overlay/theme.ts';
 	import type { Branding, OverlayConfig, PoolTable } from '#lib/types.ts';
 
@@ -150,7 +150,7 @@
 					<div class="pane-stage">
 						{#if m && (view === 'live' || view === 'winner')}
 							<Scoreboard match={m} {view} tableName={table.name} showMeta={false} shotClock={table.shot_clock}
-								showTeams={!(m.fixture_id && sharedTeamMatches.has(m.fixture_id))} />
+								showTeams={!(framed && m.fixture_id && sharedTeamMatches.has(m.fixture_id))} />
 						{:else}
 							<div class="pane-wait">
 								{table.next_match ? upNextLabel(table.next_match) : t('common.free')}
@@ -167,17 +167,29 @@
 		<div class="ticker">
 			<div class="track" style:animation-duration="{Math.max(20, shown.length * 8)}s">
 				{#each [0, 1] as copy (copy)}
-					{#each shown as { table, view } (`${copy}-${table.id}`)}
-						{@const m = table.current_match}
-						<span class="tick">
-							<b>{table.name}</b>
-							{#if m && view !== 'waiting'}
-								{sideName(m, 'home')} <em>{m.home.score}–{m.away.score}</em> {sideName(m, 'away')}
-								{#if view === 'winner'}<i>{t('common.final')}</i>{/if}
-							{:else}
-								<span class="idle">{t('common.free')}</span>
-							{/if}
-						</span>
+					{#each groups as group (`${copy}-${group.key}`)}
+						<!-- Single racks have no score of their own: the team score goes once, before their tables -->
+						{#if group.title && group.items.some(({ table }) => singleRack(table.current_match!))}
+							<span class="tick"><em class="lead">{group.title}</em></span>
+						{/if}
+						{#each group.items as { table, view } (table.id)}
+							{@const m = table.current_match}
+							<span class="tick">
+								<b>{table.name}</b>
+								{#if m && view !== 'waiting'}
+									{#if singleRack(m)}
+										<span class:won={m.winner_side === 'home'}>{sideName(m, 'home')}</span>
+										<small>{t('common.vs')}</small>
+										<span class:won={m.winner_side === 'away'}>{sideName(m, 'away')}</span>
+									{:else}
+										{sideName(m, 'home')} <em>{m.home.score}–{m.away.score}</em> {sideName(m, 'away')}
+									{/if}
+									{#if view === 'winner'}<i>{t('common.final')}</i>{/if}
+								{:else}
+									<span class="idle">{t('common.free')}</span>
+								{/if}
+							</span>
+						{/each}
 					{/each}
 				{/each}
 			</div>
@@ -189,18 +201,23 @@
 					{#if group.title}<header>{group.title}</header>{/if}
 					{#each group.items as { table, view } (table.id)}
 						{@const m = table.current_match}
-						<div class="row" class:done={view === 'winner'}>
+						{@const single = !!m && view !== 'waiting' && singleRack(m)}
+						<div class="row" class:single class:done={view === 'winner'}>
 							<div class="table">{table.name}</div>
 							{#if m && view !== 'waiting'}
 								<div class="p home" class:win={m.winner_side === 'home'}>
 									{#if m.status === 'live' && m.breaking_side === 'home'}<span class="dot"></span>{/if}{sideName(m, 'home')}
 								</div>
-								<div class="s">{m.home.score}</div>
-								<div class="s">{m.away.score}</div>
+								{#if single}
+									<div class="vs">{t('common.vs')}</div>
+								{:else}
+									<div class="s">{m.home.score}</div>
+									<div class="s">{m.away.score}</div>
+								{/if}
 								<div class="p" class:win={m.winner_side === 'away'}>
 									{sideName(m, 'away')}{#if m.status === 'live' && m.breaking_side === 'away'}<span class="dot"></span>{/if}
 								</div>
-								<div class="info">{view === 'winner' ? t('overlay.wonBy', { name: winnerName(m) }) : raceLabel(m)}</div>
+								<div class="info">{view === 'winner' ? t('overlay.wonBy', { name: winnerName(m) }) : single ? gameLabel(m) : raceLabel(m)}</div>
 							{:else}
 								<div class="free">
 									{table.next_match ? upNextLabel(table.next_match) : t('common.free')}
@@ -420,6 +437,15 @@
 		border-top: 1px solid rgb(255 255 255 / 0.08);
 		font-size: 20px;
 	}
+	/* Single racks of a team match: no score of their own */
+	.row.single {
+		grid-template-columns: 110px minmax(0, 1fr) auto minmax(0, 1fr);
+	}
+	.vs {
+		padding-top: 8px;
+		font-size: 14px;
+		opacity: 0.5;
+	}
 	.table {
 		grid-row: span 2;
 		align-self: stretch;
@@ -513,6 +539,17 @@
 		font-weight: 800;
 		padding: 0 10px;
 	}
+	.tick .lead {
+		padding: 0;
+	}
+	.tick small {
+		padding: 0 6px;
+		font-size: 16px;
+		opacity: 0.5;
+	}
+	.tick .won {
+		color: var(--accent, #f8c045);
+	}
 	.tick i {
 		margin-left: 10px;
 		font-style: normal;
@@ -569,6 +606,9 @@
 		.row {
 			grid-template-columns: 84px minmax(0, 1fr) 40px 40px minmax(0, 1fr);
 			font-size: 18px;
+		}
+		.row.single {
+			grid-template-columns: 84px minmax(0, 1fr) auto minmax(0, 1fr);
 		}
 		.table {
 			font-size: 14px;

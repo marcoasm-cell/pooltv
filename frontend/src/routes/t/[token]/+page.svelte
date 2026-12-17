@@ -66,10 +66,10 @@
 			.filter(Boolean)
 			.join(' · ');
 	const liveNow = $derived(matches.filter(({ m }) => m.status === 'live'));
-	// Next games already set on a table, in the order they will be played there
+	// Next games to play, in order (most are on no table until they start)
 	const nextUp = $derived(
 		matches
-			.filter(({ m, f }) => m.status === 'scheduled' && m.pool_table_id && f.home && f.away && (m.home.players.length || !team))
+			.filter(({ m, f }) => m.status === 'scheduled' && f.home && f.away && (m.home.players.length || !team))
 			.sort((a, b) => (a.m.queue_position ?? 0) - (b.m.queue_position ?? 0) || a.m.id - b.m.id)
 			.slice(0, 6)
 	);

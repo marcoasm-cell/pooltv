@@ -18,7 +18,7 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { Live, live as accountLive } from '#lib/live.svelte.ts';
 	import Shell from '#lib/public/Shell.svelte';
-	import { raceLabel } from '#lib/overlay/state.svelte.ts';
+	import { raceLabel, singleRack } from '#lib/overlay/state.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import type { Branding, Fixture, Match, PoolTable, ShotClockState, Side } from '#lib/types.ts';
 
@@ -83,7 +83,7 @@
 	const pointsMode = $derived(m?.game_type.scoring_mode === 'points');
 	const framesMode = $derived(m?.game_type.scoring_mode === 'frames');
 
-	// Next game: the table's queue first, then any other game of the same tournament(s)
+	// Next game: what the server suggests for this table first, then any other game of the same tournament(s)
 	const suggested = $derived(table?.queue?.[0] ?? null);
 	const choices = $derived.by(() => {
 		const queue = table?.queue ?? [];
@@ -105,7 +105,7 @@
 		return other ? t('score.pickBusy', { table: (other.pool_table_id && tableNames[other.pool_table_id]) || '—' }) : null;
 	}
 	const whereOf = (x: Match) =>
-		x.pool_table_id === tableId ? t('score.pickHere') : x.pool_table_id ? tableNames[x.pool_table_id] ?? '' : t('score.pickNoTable');
+		x.pool_table_id === tableId ? t('score.pickHere') : x.pool_table_id ? tableNames[x.pool_table_id] ?? '' : '';
 	const metaParts = (match: Match) =>
 		[match.name ?? match.tournament?.name, match.round_label?.key === 'friendly' ? null : roundLabel(match.round_label), match.team_match && match.rubber_number ? t('score.game', { n: match.rubber_number }) : null, match.game_type.name]
 			.filter((x): x is string => !!x);
@@ -351,6 +351,8 @@
 	<p class="text-gray-500">{t('common.loading')}</p>
 {:else if m && playing}
 	{@const tm = m.team_match}
+	<!-- Single racks: the team score is the big one, the sides only say who plays -->
+	{@const single = singleRack(m)}
 	{@const scored = m.home.score + m.away.score + m.home.frame_points + m.away.frame_points !== 0}
 	{@const canConcede = pointsMode || m.target > 1}
 	{@const dots = !pointsMode && m.target > 1 && m.target <= 21}
@@ -363,7 +365,7 @@
 		{#if tm}
 			<p class="mb-3 flex items-center justify-center gap-2 rounded-xl bg-gray-50 px-3 py-2 text-sm sm:mb-4 sm:gap-3 sm:px-4">
 				<span class="min-w-0 truncate font-semibold">{tm.home.name}</span>
-				<span class="shrink-0 font-display text-lg font-extrabold tabular-nums">{tm.home.score} – {tm.away.score}</span>
+				<span class="shrink-0 font-display font-extrabold tabular-nums {single ? 'text-4xl sm:text-5xl' : 'text-lg'}">{tm.home.score} – {tm.away.score}</span>
 				<span class="min-w-0 truncate font-semibold">{tm.away.name}</span>
 				{#if tm.target}<span class="hidden shrink-0 text-gray-500 sm:inline">· {t('common.raceToLower', { n: tm.target })}</span>{/if}
 			</p>
@@ -375,17 +377,19 @@
 				<div class="flex min-w-0 flex-col items-center gap-2 rounded-xl ring-1 ring-gray-200 sm:gap-3" style:border-top="4px solid {SIDE_COLOR[side]}">
 					<button class="flex w-full min-w-0 flex-col items-center gap-1 rounded-xl px-2 pt-3 pb-2 transition hover:bg-gray-50 active:scale-[0.98] active:bg-gray-100 disabled:opacity-50 sm:gap-2 sm:px-4 sm:pt-4"
 						{disabled} onclick={() => score(side)}
-						aria-label={`${m[side].name}: ${pointsMode ? `${points > 0 ? '+' : ''}${points}` : m.target === 1 ? t('manage.winGame') : framesMode ? t('manage.addFrame') : t('manage.addRack')}`}>
+						aria-label={`${m[side].name}: ${single ? t('score.wonGame') : pointsMode ? `${points > 0 ? '+' : ''}${points}` : m.target === 1 ? t('manage.winGame') : framesMode ? t('manage.addFrame') : t('manage.addRack')}`}>
 						<span class="flex max-w-full min-w-0 items-center gap-1.5 sm:gap-2">
 							{@render dot(side)}
-							<span class="truncate font-bold sm:text-lg">{m[side].name}</span>
+							<span class="truncate font-bold {single ? 'text-lg sm:text-2xl' : 'sm:text-lg'}">{m[side].name}</span>
 						</span>
 						<span class="flex h-6 items-center">
 							{#if m.breaking_side === side}<span class="badge bg-gold-100 text-gold-700">{t('score.breaks')}</span>{/if}
 						</span>
-						{#key m[side].score}
-							<span class="bump font-display text-6xl leading-none font-extrabold tabular-nums sm:text-7xl">{m[side].score}</span>
-						{/key}
+						{#if !single}
+							{#key m[side].score}
+								<span class="bump font-display text-6xl leading-none font-extrabold tabular-nums sm:text-7xl">{m[side].score}</span>
+							{/key}
+						{/if}
 						{#if dots}
 							<span class="mt-1 flex flex-wrap justify-center gap-1" aria-hidden="true">
 								{#each Array(m.target) as _, i (i)}
@@ -401,8 +405,8 @@
 								{/key}
 							</span>
 						{/if}
-						<span class="mt-1 text-xs font-semibold text-gray-400">
-							{pointsMode ? `${points > 0 ? '+' : ''}${points}` : m.target === 1 ? t('manage.winGame') : framesMode ? t('manage.addFrame') : t('manage.addRack')}
+						<span class={single ? 'my-2 max-w-full truncate rounded-full bg-gray-100 px-4 py-2.5 text-sm font-bold text-gray-900 ring-1 ring-gray-200 sm:px-6 sm:text-base' : 'mt-1 text-xs font-semibold text-gray-400'}>
+							{single ? t('score.wonGame') : pointsMode ? `${points > 0 ? '+' : ''}${points}` : m.target === 1 ? t('manage.winGame') : framesMode ? t('manage.addFrame') : t('manage.addRack')}
 						</span>
 					</button>
 					{#if framesMode}
@@ -531,7 +535,11 @@
 			<div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
 				{#each SIDES as side, j (side)}
 					{#if j === 1}
-						<span class="font-display text-3xl font-extrabold tabular-nums">{last.home.score} – {last.away.score}</span>
+						{#if singleRack(last)}
+							<span class="text-sm text-gray-400">{t('common.vs')}</span>
+						{:else}
+							<span class="font-display text-3xl font-extrabold tabular-nums">{last.home.score} – {last.away.score}</span>
+						{/if}
 					{/if}
 					<span class="flex min-w-0 items-center gap-2 {j === 0 ? 'justify-end text-right' : ''} {last.winner_side === side ? 'font-bold text-gray-900' : 'text-gray-400'}">
 						{#if j === 1}{@render dot(side)}{/if}
@@ -644,7 +652,7 @@
 			</div>
 
 			{#if after.length}
-				<!-- What comes after, on this table: a tap plays one of them next -->
+				<!-- What comes after: a tap plays one of them next -->
 				<div class="mt-4 border-t border-gray-100 pt-4">
 					<p class="mb-1 text-sm font-semibold text-gray-700">{t('manage.queueAfter')}</p>
 					<p class="mb-2 text-xs text-gray-500">{t('manage.queueTap')}</p>
@@ -747,7 +755,7 @@
 							disabled={!!reason && !current} aria-pressed={current} onclick={() => ((pickedId = game.id === suggested?.id ? null : game.id), (showPicker = false))}>
 							<span class="min-w-0 flex-1">
 								<span class="block truncate font-semibold">{game.home.name} <span class="text-gray-400">{t('common.vs')}</span> {game.away.name}</span>
-								<span class="block truncate text-xs text-gray-500"><span class="sm:hidden">{whereOf(game)} · </span>{metaOf(game)}{reason ? ` · ${reason}` : ''}</span>
+								<span class="block truncate text-xs text-gray-500">{#if whereOf(game)}<span class="sm:hidden">{whereOf(game)} · </span>{/if}{metaOf(game)}{reason ? ` · ${reason}` : ''}</span>
 							</span>
 							<span class="hidden shrink-0 text-xs text-gray-500 sm:inline">{whereOf(game)}</span>
 							{#if game.id === suggested?.id}<span class="badge shrink-0 bg-gray-100 text-gray-600">{t('score.pickSuggested')}</span>{/if}

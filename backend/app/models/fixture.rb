@@ -91,12 +91,10 @@ class Fixture < ApplicationRecord
     raise Errors::InvalidState, I18n.t("app_errors.only_team_rubbers") unless tournament.team?
     raise Errors::InvalidState, I18n.t("app_errors.fixture_status", status: I18n.t("fixture_statuses.#{status}")) unless status.in?(%w[ready live])
 
-    match = matches.create!(
+    matches.create!(
       account: tournament.account, game_type: tournament.game_type, target: tournament.target,
       kind:, rubber_number: matches.maximum(:rubber_number).to_i + 1
     )
-    tournament.auto_assign!(match)
-    match
   end
 
   # Standalone team match: puts a bench player in a lineup position for every
@@ -223,8 +221,6 @@ class Fixture < ApplicationRecord
       match.match_players.create!(player: home_entry.player, side: "home")
       match.match_players.create!(player: away_entry.player, side: "away")
     end
-    # After the players are in, so a player is not given two tables at once
-    tournament.auto_assign_unplaced!
     matches.reset
   end
 

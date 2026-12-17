@@ -38,7 +38,7 @@ class TeamMatchBuilderTest < ActiveSupport::TestCase
     assert_equal [ [ 0, 1 ], [ 1, 2 ], [ 2, 3 ], [ 3, 0 ] ], TeamMatchBuilder.pairings(4)[4..7]
   end
 
-  test "creates one rubber per pairing with the chosen order, queued on the table" do
+  test "creates one rubber per pairing with the chosen order, on no table" do
     home_order = @h.reverse.map(&:id)
     pool_table = table
     t = build(home_order:, away_order: @a.map(&:id), pool_tables: [ pool_table ])
@@ -48,21 +48,21 @@ class TeamMatchBuilderTest < ActiveSupport::TestCase
     assert_equal [ @h[3], @a[0] ], [ matches[0].side_players("home").first, matches[0].side_players("away").first ]
     assert_equal [ @h[3], @a[1] ], [ matches[4].side_players("home").first, matches[4].side_players("away").first ]
     assert_equal [ @h[0], @a[0] ], [ matches[7].side_players("home").first, matches[7].side_players("away").first ]
-    assert matches.all? { |m| m.pool_table == pool_table }
-    assert_equal matches.map(&:id), pool_table.queue.map(&:id)
+    assert matches.all? { |m| m.pool_table.nil? }
+    assert_equal matches.map(&:id), pool_table.upcoming.map(&:id)
   end
 
-  test "deals the games to several tables in turn" do
+  test "several tables share the games" do
     t1 = table("T1")
     t2 = table("T2")
     t = build(home_order: @h.map(&:id), away_order: @a.map(&:id), pool_tables: [ t1, t2 ])
     matches = t.fixtures.first.matches.to_a
 
-    assert_equal matches.each_slice(2).map(&:first).map(&:id), t1.queue.map(&:id)
-    assert_equal matches.each_slice(2).map(&:last).map(&:id), t2.queue.map(&:id)
-    # The first game on each table can start at once
-    t1.queue.first.start!(table: t1, breaking_side: "home")
-    t2.queue.first.start!(table: t2, breaking_side: "home")
+    assert_equal [ matches[0] ] * 2, [ t1, t2 ].map { |x| x.upcoming.first }
+    # Once it starts on one table, the other suggests the next
+    t1.upcoming.first.start!(table: t1, breaking_side: "home")
+    assert_equal matches[1], t2.upcoming.first
+    t2.upcoming.first.start!(table: t2, breaking_side: "home")
     assert_equal 2, t.fixtures.first.matches.count(&:live?)
   end
 

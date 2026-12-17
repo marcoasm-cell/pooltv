@@ -10,7 +10,7 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
-	import { raceLabel } from '#lib/overlay/state.svelte.ts';
+	import { raceLabel, singleRack } from '#lib/overlay/state.svelte.ts';
 	import type { Fixture, Match, PoolTable, ShotClockState, Side } from '#lib/types.ts';
 	import QrCode from '#lib/components/QrCode.svelte';
 	import ShotClock from '#lib/components/ShotClock.svelte';
@@ -27,7 +27,8 @@
 	let breaker = $state<Side>('home');
 	// Snooker: reds racked per frame in the next match
 	let reds = $state(15);
-	// The queue only suggests an order: the scorer may pick any game of the same
+	// The queue (games put on this table, then those on no table of the tournaments
+	// that chose it) only suggests an order: the scorer may pick any game of the same
 	// tournament(s) that can be played now (queued here, on another table or on none)
 	const suggested = $derived(table?.queue?.[0] ?? null);
 	let pickedId = $state<number | null>(null);
@@ -57,7 +58,7 @@
 		return busy ? t('score.pickBusy', { table: (busy.pool_table_id && tableNames[busy.pool_table_id]) || '—' }) : null;
 	}
 	const whereOf = (x: Match) =>
-		x.pool_table_id === tableId ? t('score.pickHere') : x.pool_table_id ? tableNames[x.pool_table_id] ?? '' : t('score.pickNoTable');
+		x.pool_table_id === tableId ? t('score.pickHere') : x.pool_table_id ? tableNames[x.pool_table_id] ?? '' : '';
 	async function loadChoices() {
 		const ids = tournamentIds;
 		if (!ids) return void ((tournamentGames = []), (liveGames = []));
@@ -416,13 +417,15 @@
 
 	{#if m && playing}
 		{@const tm = m.team_match}
+		<!-- Single racks: the team score is the big one, the panels are about the players -->
+		{@const single = singleRack(m)}
 		{#if tm}
 			<!-- Team race -->
 			<div class="card-dark mb-3 px-5 py-3">
 				<div class="flex items-center gap-3">
-					<span class="flex-1 truncate text-right text-lg font-bold" style:color={colorOf(m, 'home')}>{tm.home.name}</span>
-					<span class="rounded-xl bg-white/10 px-3 py-1 font-display text-2xl font-extrabold tabular-nums ring-1 ring-white/10">{tm.home.score} – {tm.away.score}</span>
-					<span class="flex-1 truncate text-lg font-bold" style:color={colorOf(m, 'away')}>{tm.away.name}</span>
+					<span class="flex-1 truncate text-right font-bold {single ? 'text-sm sm:text-3xl' : 'text-lg'}" style:color={colorOf(m, 'home')}>{tm.home.name}</span>
+					<span class="shrink-0 rounded-xl bg-white/10 font-display font-extrabold tabular-nums ring-1 ring-white/10 {single ? 'team-num px-4 py-1.5 leading-none sm:px-6 sm:py-2' : 'px-3 py-1 text-2xl'}">{tm.home.score} – {tm.away.score}</span>
+					<span class="flex-1 truncate font-bold {single ? 'text-sm sm:text-3xl' : 'text-lg'}" style:color={colorOf(m, 'away')}>{tm.away.name}</span>
 				</div>
 				{#if tm.target}
 					<div class="mt-2 flex items-center gap-2 text-xs text-white/70">
@@ -443,6 +446,7 @@
 			{#each SIDES as side (side)}
 				{@const breaks = m.breaking_side === side}
 				<button
+					class:single
 					class="panel relative flex h-full min-w-0 flex-col items-center justify-between gap-2 overflow-hidden rounded-2xl p-3 transition active:scale-[0.98] disabled:opacity-40 sm:p-5"
 					style:--c={colorOf(m, side)}
 					{disabled}
@@ -461,7 +465,9 @@
 
 					<span class="p-players relative max-w-full min-w-0">{@render players(m, side, 'lg')}</span>
 
-					<span class="p-score relative score-num font-display leading-none font-extrabold tabular-nums">{m[side].score}</span>
+					{#if !single}
+						<span class="p-score relative score-num font-display leading-none font-extrabold tabular-nums">{m[side].score}</span>
+					{/if}
 
 					{#if framesMode}
 						<span class="p-frame relative flex items-baseline gap-2 rounded-xl bg-white/5 px-3 py-1 ring-1 ring-white/10 sm:px-4 sm:py-1.5">
@@ -478,9 +484,15 @@
 								{/each}
 							</span>
 						{/if}
-						<span class="p-hint max-w-full truncate rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-white/60 ring-1 ring-white/10">
-							{pointsMode ? t('score.tapPoints', { points: `${points > 0 ? '+' : ''}${points}` }) : m.target === 1 ? t('score.tapGame') : framesMode ? t('score.tapFrame') : t('score.tapRack')}
-						</span>
+						{#if single}
+							<span class="flex max-w-full items-center gap-2 rounded-full bg-white/10 px-5 py-2.5 text-base font-bold ring-1 ring-white/15 sm:px-7 sm:py-3 sm:text-lg">
+								{@render trophy('h-5 w-5 shrink-0 text-gold-300')}<span class="truncate">{t('score.wonGame')}</span>
+							</span>
+						{:else}
+							<span class="p-hint max-w-full truncate rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-white/60 ring-1 ring-white/10">
+								{pointsMode ? t('score.tapPoints', { points: `${points > 0 ? '+' : ''}${points}` }) : m.target === 1 ? t('score.tapGame') : framesMode ? t('score.tapFrame') : t('score.tapRack')}
+							</span>
+						{/if}
 					</span>
 				</button>
 			{/each}
@@ -600,7 +612,10 @@
 				<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.lastGame')}</span>
 				<span class="flex min-w-0 flex-1 items-center gap-2">
 					{#each SIDES as side, j (side)}
-						{#if j === 1}<span class="font-display font-extrabold tabular-nums">{last.home.score} – {last.away.score}</span>{/if}
+						{#if j === 1}
+							{#if singleRack(last)}<span class="text-sm text-white/40">{t('common.vs')}</span>
+							{:else}<span class="font-display font-extrabold tabular-nums">{last.home.score} – {last.away.score}</span>{/if}
+						{/if}
 						<span class="truncate font-semibold {last.winner_side === side ? 'text-gold-300' : 'text-white/80'}">
 							{#if last.winner_side === side}{@render trophy('mr-1 inline h-4 w-4 align-[-2px]')}{/if}{last[side].name}
 						</span>
@@ -623,7 +638,7 @@
 								</span>
 							{/if}
 						</p>
-						<p class="mt-0.5 text-sm text-white/60">{metaOf(next)} · {raceLabel(next)}{next.pool_table_id !== tableId ? ` · ${whereOf(next)}` : ''}</p>
+						<p class="mt-0.5 text-sm text-white/60">{metaOf(next)} · {raceLabel(next)}{next.pool_table_id !== tableId && whereOf(next) ? ` · ${whereOf(next)}` : ''}</p>
 					</div>
 					{#if tm}
 						<div class="flex max-w-full min-w-0 items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 text-sm ring-1 ring-white/10">
@@ -774,7 +789,7 @@
 							disabled={!!reason} onclick={() => ((pickedId = game.id === suggested?.id ? null : game.id), (showPicker = false))}>
 							<span class="min-w-0 flex-1">
 								<span class="block truncate font-semibold">{game.home.name} <span class="text-white/40">{t('common.vs')}</span> {game.away.name}</span>
-								<span class="block truncate text-xs text-white/50"><span class="sm:hidden">{whereOf(game)} · </span>{metaOf(game)}{reason ? ` · ${reason}` : ''}</span>
+								<span class="block truncate text-xs text-white/50">{#if whereOf(game)}<span class="sm:hidden">{whereOf(game)} · </span>{/if}{metaOf(game)}{reason ? ` · ${reason}` : ''}</span>
 							</span>
 							<span class="hidden shrink-0 text-xs text-white/50 sm:inline">{whereOf(game)}</span>
 							{#if game.id === suggested?.id}<span class="badge shrink-0 bg-white/10 text-white/70">{t('score.pickSuggested')}</span>{/if}
@@ -864,6 +879,22 @@
 		font-size: clamp(4rem, min(24vh, 18vw), 16rem);
 	}
 
+	/* Single racks: the team score on top, and the players fill their panel */
+	.team-num {
+		font-size: clamp(2rem, min(9vh, 8vw), 4.5rem);
+	}
+	.panel.single .pl-item {
+		flex-direction: column;
+	}
+	.panel.single .pl-text {
+		text-align: center;
+	}
+	.panel.single .pl-photo {
+		width: clamp(5rem, 18vh, 11rem);
+		height: clamp(5rem, 18vh, 11rem);
+		font-size: clamp(1.75rem, 6vh, 3.5rem);
+	}
+
 	/* Phone held upright: the two sides one above the other, each a wide row
 	   (side and players on the left, the score big on the right) */
 	@media (max-width: 639px) and (orientation: portrait) {
@@ -892,6 +923,9 @@
 		.panel .pl-list { align-items: flex-start; }
 		.panel .pl-item { flex-direction: row; }
 		.panel .pl-text { text-align: left; }
+		.panel.single .pl-item { flex-direction: row; }
+		.panel.single .pl-text { text-align: left; }
+		.panel.single .pl-photo { width: 4.5rem; height: 4.5rem; font-size: 1.5rem; }
 	}
 
 	/* Phone lying down (short screen): everything tighter so the panels fit without scrolling */
@@ -904,6 +938,10 @@
 		.panel .pl-photo { width: 2.25rem; height: 2.25rem; font-size: 0.875rem; }
 		.panel .pl-sub, .p-hint { display: none; }
 		.score-num { font-size: clamp(3.5rem, 26vh, 8rem); }
+		.team-num { font-size: 1.75rem; }
+		.panel.single .pl-item { flex-direction: row; }
+		.panel.single .pl-text { text-align: left; }
+		.panel.single .pl-photo { width: 3.5rem; height: 3.5rem; font-size: 1.25rem; }
 	}
 	.glow {
 		background: radial-gradient(70% 60% at 50% 0%, color-mix(in oklab, var(--c) 28%, transparent), transparent);
