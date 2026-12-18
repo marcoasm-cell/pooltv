@@ -393,9 +393,9 @@
 					{#if clipSaved}
 						<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 					{:else}
-						<!-- VAR: the replay of the last seconds -->
+						<!-- Scissors -->
 						<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-							<text x="12" y="15.5" text-anchor="middle" font-size="10" font-weight="800" fill="currentColor" stroke="none" font-family="inherit">VAR</text>
+							<circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12" />
 						</svg>
 					{/if}
 				</button>
