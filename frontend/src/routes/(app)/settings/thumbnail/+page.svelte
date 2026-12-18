@@ -36,6 +36,7 @@
 	let canvas = $state<HTMLCanvasElement>();
 	let fontsReady = $state(false);
 	let poolTv = $state<HTMLImageElement | null>(null);
+	let poolTvMark = $state<HTMLImageElement | null>(null);
 	let club = $state<HTMLImageElement | null>(null);
 	let background = $state<HTMLImageElement | null>(null);
 	let backgroundName = $state('');
@@ -49,6 +50,7 @@
 		settings.load();
 		loadFonts().then(() => (fontsReady = true));
 		loadImage('/logo.png').then((img) => (poolTv = img));
+		loadImage('/logo-mark.png').then((img) => (poolTvMark = img));
 		titleInput?.focus();
 	});
 
@@ -80,6 +82,7 @@
 			},
 			{
 				poolTv: form.showPoolTv ? poolTv : null,
+				poolTvMark: form.showPoolTv ? poolTvMark : null,
 				club: form.showClub ? club : null,
 				background
 			}

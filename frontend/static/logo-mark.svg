@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+	<!-- Pool TV symbol: the striped ball, the second O of the logo. The app icons are this one on black -->
+	<path d="M4 50a46 46 0 1 0 92 0a46 46 0 1 0 -92 0ZM34 50a16 16 0 1 1 32 0a16 16 0 1 1 -32 0Z" fill="#fff" fill-rule="evenodd"/>
+	<path d="M10.54 26.36H89.46A46 46 0 0 1 89.46 73.64H10.540A46 46 0 0 1 10.54 26.36ZM34 50a16 16 0 1 1 32 0a16 16 0 1 1 -32 0Z" fill="#f8c045" fill-rule="evenodd"/>
+</svg>

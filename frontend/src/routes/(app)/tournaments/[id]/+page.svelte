@@ -4,6 +4,8 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
 	import FixtureCard from '#lib/components/FixtureCard.svelte';
+	import TournamentRulesForm, { type RulesForm } from '#lib/components/TournamentRulesForm.svelte';
+	import TournamentSteps from '#lib/components/TournamentSteps.svelte';
 	import { errorMessage, formatLabel, kindLabel, roundLabel } from '#lib/format.ts';
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { live } from '#lib/live.svelte.ts';
@@ -286,6 +288,62 @@
 		el.focus();
 		el.select();
 	};
+	// Draft: its rules can still change (all but the tables, which have their own strip)
+	let editingRules = $state(false);
+	const rulesOf = (x: Tournament): RulesForm => ({
+		name: x.name,
+		kind: x.kind,
+		format: x.format,
+		game_type_id: x.game_type.id,
+		target: x.target,
+		grand_final_reset: x.grand_final_reset,
+		team_match_format: x.team_match_format?.length ? [...x.team_match_format] : ['singles', 'singles', 'doubles', 'singles', 'singles'],
+		team_win_condition: x.team_win_condition ?? 'rubbers',
+		team_target: x.team_target ?? null,
+		show_player_names: x.show_player_names,
+		pool_table_ids: [...(x.pool_table_ids ?? [])]
+	});
+	async function saveRules(form: RulesForm) {
+		await api(`/tournaments/${id}`, { method: 'PATCH', body: form });
+		editingRules = false;
+		await load();
+	}
+	const rulesSummary = $derived(
+		tour
+			? [
+					tour.format === 'friendly' ? (tour.kind === 'team' ? t('public.teamMatch') : formatLabel('friendly')) : formatLabel(tour.format),
+					tour.game_type.name,
+					tour.game_type.scoring_mode === 'points' ? t('common.toPoints', { n: tour.target }) : t('common.raceTo', { n: tour.target }),
+					tour.kind === 'team' ? t('tournaments.summaryRubbers', { n: tour.team_match_format.length }) : null,
+					tour.format === 'double_elimination' && tour.grand_final_reset ? t('tournaments.gfResetShort') : null
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: ''
+	);
+
+	// Where setting it up stands: rules (done once created), players, the draw (elimination), the start
+	const steps = $derived([
+		{ key: 'rules', label: t('tournaments.steps.rules'), done: true },
+		{ key: 'players', label: tour?.kind === 'team' ? t('tournament.teams') : t('tournament.players'), done: canStart },
+		...(elimination ? [{ key: 'draw', label: t('tournaments.steps.draw'), done: !!drawPositions }] : []),
+		{ key: 'start', label: t('tournaments.steps.start'), done: false }
+	]);
+
+	// What starting gives: the bracket's size and byes, and how many games
+	const plan = $derived.by(() => {
+		const n = entryCount;
+		if (!tour || n < 2) return null;
+		let size = 2;
+		while (size < n) size *= 2;
+		const games =
+			tour.format === 'single_elimination' ? n - 1
+			: tour.format === 'double_elimination' ? 2 * n - 2
+			: tour.format === 'round_robin' ? (n * (n - 1)) / 2
+			: 1;
+		const reset = tour.format === 'double_elimination' && tour.grand_final_reset;
+		return { size: elimination ? size : null, byes: elimination ? size - n : 0, games, maxGames: reset ? games + 1 : games };
+	});
 	const statusStyle = { draft: 'bg-gray-100 text-gray-600 ring-gray-200', running: 'bg-white text-gray-700 ring-gray-200', finished: 'bg-white text-gray-600 ring-gray-200' };
 </script>
 
@@ -362,15 +420,26 @@
 						</div>
 					{/if}
 				</div>
-				{#if tour.status === 'draft'}
-					<button class="btn btn-primary" disabled={!canStart} title={startBlocked || null} onclick={start}><span class="btn-icon">▶</span>{t('tournament.start')}</button>
-				{/if}
 			{/if}
 		</div>
-		{#if session.canManage && tour.status === 'draft' && startBlocked}
-			<p class="w-full text-right text-xs text-gray-500">{startBlocked}</p>
-		{/if}
 	</header>
+
+	{#if tour.status === 'draft' && session.canManage}
+		<TournamentSteps {steps} />
+		{#if editingRules}
+			<div class="mb-6">
+				<TournamentRulesForm initial={rulesOf(tour)} submitLabel={t('tables.save')} onsubmit={saveRules}
+					oncancel={() => (editingRules = false)} lockKind={entryCount > 0} showTables={false} />
+			</div>
+		{:else}
+			<!-- The rules, still open to change until the start -->
+			<section class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-white px-5 py-3 ring-1 ring-gray-200">
+				<span class="eyebrow">{t('tournaments.steps.rules')}</span>
+				<span class="min-w-0 flex-1 text-sm text-gray-700">{rulesSummary}</span>
+				<button class="btn btn-ghost btn-sm" onclick={() => (editingRules = true)}>{t('tables.edit')}</button>
+			</section>
+		{/if}
+	{/if}
 
 	{#if tour.archived_at}
 		<p class="mb-6 rounded-xl bg-gray-100 px-4 py-2.5 text-sm text-gray-600 ring-1 ring-gray-200">{t('tournament.archivedNote')}</p>
@@ -508,6 +577,44 @@
 						{/each}
 					</div>
 				{/if}
+			</section>
+		{/if}
+
+		{#if session.canManage}
+			<!-- The last step: what is ready, what is missing, and the start -->
+			<section class="card mt-6 flex flex-wrap items-center gap-x-6 gap-y-4 p-6">
+				<div class="min-w-0 flex-1 basis-72">
+					<h2 class="mb-3 text-lg">{t('tournament.readyTitle')}</h2>
+					<ul class="space-y-1.5 text-sm">
+						<li class="flex items-start gap-2">
+							<span class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-bold {canStart ? 'bg-gray-900 text-white' : 'ring-1 ring-gray-300'}">{canStart ? '✓' : ''}</span>
+							<span class={canStart ? 'text-gray-800' : 'font-semibold text-gray-900'}>
+								{canStart ? t('tournament.readyEntries', { n: entryCount, what: (tour.kind === 'team' ? t('tournament.teams') : t('tournament.players')).toLowerCase() }) : startBlocked}
+							</span>
+						</li>
+						{#if elimination}
+							<li class="flex items-start gap-2">
+								<span class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-bold {drawPositions ? 'bg-gray-900 text-white' : 'ring-1 ring-gray-300'}">{drawPositions ? '✓' : ''}</span>
+								<span class="text-gray-800">{drawPositions ? t('tournament.readyDrawn') : t('tournament.readyDrawAuto')}</span>
+							</li>
+						{/if}
+						{#if plan}
+							<li class="flex items-start gap-2 text-gray-500">
+								<span class="mt-0.5 h-4 w-4 shrink-0"></span>
+								<span>
+									{[
+										plan.size ? t('tournament.planBracket', { size: plan.size }) : null,
+										plan.byes ? t('tournament.planByes', { n: plan.byes }) : null,
+										plan.maxGames > plan.games ? t('tournament.planGamesRange', { min: plan.games, max: plan.maxGames }) : t('tournament.planGames', { n: plan.games })
+									].filter(Boolean).join(' · ')}
+								</span>
+							</li>
+						{/if}
+					</ul>
+				</div>
+				<button class="btn btn-primary px-8 py-3.5 text-base max-sm:w-full max-sm:justify-center" disabled={!canStart} onclick={start}>
+					<span class="btn-icon">▶</span>{t('tournament.start')}
+				</button>
 			</section>
 		{/if}
 	{:else}

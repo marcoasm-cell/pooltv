@@ -21,11 +21,27 @@ class LiveStream < ApplicationRecord
     youtube_video_id.present? && started_at.present? && ended_at.nil?
   end
 
+  # Someone has the shots of this live open (the tracker page): while they do, each shot
+  # the tracker sees is analysed at once (see MatchShot#auto_analyse!). The page says so
+  # every WATCH_EVERY; it counts as gone when it has not said so for WATCH_TTL.
+  WATCH_EVERY = 30.seconds
+  WATCH_TTL = 90.seconds
+
+  def watch_shots!
+    Rails.cache.write(watch_key, true, expires_in: WATCH_TTL)
+  end
+
+  def shots_watched?
+    Rails.cache.exist?(watch_key)
+  end
+
   def url
     "https://www.youtube.com/watch?v=#{youtube_video_id}"
   end
 
   private
+
+  def watch_key = "live_stream/#{id}/shots_watched"
 
   def tables_same_account
     errors.add(:pool_tables, :other_account) if pool_tables.any? { |t| t.account_id != account_id }

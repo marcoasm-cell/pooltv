@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -168,6 +168,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.index ["player_id"], name: "index_match_players_on_player_id"
   end
 
+  create_table "match_shots", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "pool_table_id", null: false
+    t.bigint "match_id"
+    t.bigint "live_stream_id"
+    t.string "youtube_video_id", null: false
+    t.float "start_seconds", null: false
+    t.float "end_seconds", null: false
+    t.datetime "seen_at"
+    t.string "source", default: "live", null: false
+    t.string "scan_id"
+    t.integer "moving_balls", default: 0, null: false
+    t.string "status", default: "detected", null: false
+    t.jsonb "trajectory"
+    t.string "error"
+    t.boolean "hidden", default: false, null: false
+    t.string "hidden_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_match_shots_on_account_id"
+    t.index ["live_stream_id"], name: "index_match_shots_on_live_stream_id"
+    t.index ["match_id"], name: "index_match_shots_on_match_id"
+    t.index ["pool_table_id", "youtube_video_id", "start_seconds"], name: "idx_on_pool_table_id_youtube_video_id_start_seconds_838230c30e"
+    t.index ["pool_table_id"], name: "index_match_shots_on_pool_table_id"
+  end
+
   create_table "matches", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "fixture_id"
@@ -225,10 +251,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.bigint "current_match_id"
     t.jsonb "shot_clock", default: {}, null: false
     t.bigint "live_stream_id"
+    t.jsonb "calibration"
+    t.string "referee_token", null: false
     t.index ["account_id"], name: "index_pool_tables_on_account_id"
     t.index ["current_match_id"], name: "index_pool_tables_on_current_match_id"
     t.index ["live_stream_id"], name: "index_pool_tables_on_live_stream_id"
     t.index ["overlay_token"], name: "index_pool_tables_on_overlay_token", unique: true
+    t.index ["referee_token"], name: "index_pool_tables_on_referee_token", unique: true
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -337,6 +366,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   add_foreign_key "match_events", "users"
   add_foreign_key "match_players", "matches"
   add_foreign_key "match_players", "players"
+  add_foreign_key "match_shots", "accounts"
+  add_foreign_key "match_shots", "live_streams", on_delete: :nullify
+  add_foreign_key "match_shots", "matches", on_delete: :nullify
+  add_foreign_key "match_shots", "pool_tables", on_delete: :cascade
   add_foreign_key "matches", "accounts"
   add_foreign_key "matches", "fixtures"
   add_foreign_key "matches", "game_types"

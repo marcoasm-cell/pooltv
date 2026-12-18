@@ -124,9 +124,9 @@ function matchModel(m: Match): SheetModel {
 const slug = (s: string) =>
 	s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/** The badge for the sheet header; the sheet still downloads if it cannot be fetched */
+/** The logo for the sheet header; the sheet still downloads if it cannot be fetched */
 const loadLogo = () =>
-	fetch('/logo.png')
+	fetch('/logo-light.png')
 		.then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
 		.then((b) => new Uint8Array(b))
 		.catch(() => undefined);

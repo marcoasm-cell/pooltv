@@ -60,7 +60,7 @@ function hexToRgb(hex: string | null): RGB | null {
 }
 
 /** One PDF with every sheet, each on a page of its own */
-/** `logo` is the PNG of the Pool TV badge; without it a plain gold ring stands in */
+/** `logo` is the PNG of the Pool TV logo (for light backgrounds); without it a plain gold ring stands in */
 export function renderSheets(models: SheetModel[], JsPDFClass: typeof JsPDF, title: string, logo?: Uint8Array): JsPDF {
 	const doc = new JsPDFClass({ unit: 'mm', format: 'a4' });
 	doc.setProperties({ title });
@@ -103,9 +103,12 @@ function drawSheet(doc: JsPDF, model: SheetModel, logo?: Uint8Array) {
 	let y = M + 2;
 	const logoR = 5.2;
 	const lx = M + logoR;
+	// The logo is the name, wide (606 x 104); the ring is as wide as tall
+	const logoH = 6;
+	const logoW = logo ? (logoH * 606) / 104 : logoR * 2;
 	const ly = y + logoR;
 	if (logo) {
-		doc.addImage(logo, 'PNG', M, y, logoR * 2, logoR * 2, 'pool-tv-logo');
+		doc.addImage(logo, 'PNG', M, ly - logoH / 2, logoW, logoH, 'pool-tv-logo', 'FAST');
 	} else {
 		fill([10, 10, 10]);
 		stroke(GOLD);
@@ -115,10 +118,10 @@ function drawSheet(doc: JsPDF, model: SheetModel, logo?: Uint8Array) {
 
 	font(17);
 	color(INK);
-	text(model.title, M + logoR * 2 + 4, ly - 2.2);
+	text(model.title, M + logoW + 5, ly - 2.2);
 	font(9);
 	color(GOLD_TEXT);
-	text(model.subtitle, M + logoR * 2 + 4, ly + 3.9, { max: W - 70 });
+	text(model.subtitle, M + logoW + 5, ly + 3.9, { max: W - logoW - 60 });
 	font(8.5);
 	color(MUTED);
 	text(model.date, M + W, ly, { align: 'right' });

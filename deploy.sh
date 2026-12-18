@@ -3,7 +3,7 @@
 #   ssh <server> /var/www/pool-tv/deploy.sh
 #
 # Pulls the latest code, builds the frontend (served by nginx from frontend/build)
-# and rebuilds/restarts the backend container. Migrations run when the backend
+# and rebuilds/restarts the backend and tracker containers. Migrations run when the backend
 # starts (bin/docker-entrypoint -> db:prepare). Data stays in the Docker volumes.
 # Never run `docker compose down -v`: it deletes the database and uploads.
 set -euo pipefail
@@ -17,8 +17,12 @@ for f in .env frontend/.env.production; do
   fi
 done
 
-echo "==> Pulling latest code"
-git pull --ff-only
+if [ -z "${POOLTV_PULLED:-}" ]; then
+  echo "==> Pulling latest code"
+  git pull --ff-only
+  # bash reads this file as it runs: start over with the version just pulled
+  POOLTV_PULLED=1 exec "$PWD/$(basename "$0")" "$@"
+fi
 
 echo "==> Building frontend"
 # Built inside a node:22 container so the server's own Node (shared with other
@@ -27,8 +31,8 @@ docker run --rm \
   -v "$PWD/frontend":/app -w /app \
   node:22 sh -c "npm ci && npm run build"
 
-echo "==> Rebuilding and restarting backend"
-docker compose up -d --build backend
+echo "==> Rebuilding and restarting backend and tracker"
+docker compose up -d --build backend tracker
 docker image prune -f
 
 echo "==> Waiting for backend health check"

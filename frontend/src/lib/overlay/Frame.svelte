@@ -2,7 +2,7 @@
   Broadcast frame of the overlays: a header band and a rounded transparent window where the
   camera shows through. Whatever is passed as children is laid out inside the window
   (a positioned box the size of the window).
-  Header: Pool TV badge (with pooltv.me) and the club's logo on the left; the sponsors (cards with
+  Header: Pool TV logo (with pooltv.me) and the club's logo on the left; the sponsors (cards with
   logo, name and email, as many side by side as fit, in turns when there are more), the label and
   the club's name on the right.
 -->
@@ -36,7 +36,7 @@
 		footer?: Snippet;
 		/** Club logo and sponsors */
 		branding?: Branding | null;
-		/** The Pool TV badge (account setting) */
+		/** The Pool TV logo (account setting) */
 		showPoolTv?: boolean;
 		/** How long each sponsor stays up */
 		sponsorSeconds?: number;
@@ -93,7 +93,7 @@
 	<div class="window"></div>
 	<header bind:clientWidth={headerWidth}>
 		<div class="brands" bind:clientWidth={brandsWidth}>
-			{#if showPoolTv}<Brand /><span class="site">pooltv.me</span>{/if}
+			{#if showPoolTv}<Brand size="overlay" /><span class="site">pooltv.me</span>{/if}
 			{#if branding?.logo_url}
 				{#if showPoolTv}<span class="divider"></span>{/if}
 				<img class="club" src={photoUrl(branding.logo_url)} alt={branding.name} />
@@ -217,11 +217,6 @@
 		height: 42px;
 		background: rgb(255 255 255 / 0.16);
 		flex: none;
-	}
-	/* The Pool TV badge, sized to the taller header */
-	.brands > :global(img:first-child) {
-		width: 68px;
-		height: 68px;
 	}
 	/* Logos sit on the dark frame as they are: transparent PNGs look best */
 	.club {
@@ -372,10 +367,6 @@
 		.brands,
 		.tail {
 			gap: 10px;
-		}
-		.brands > :global(img:first-child) {
-			width: 52px;
-			height: 52px;
 		}
 		.club {
 			height: 48px;

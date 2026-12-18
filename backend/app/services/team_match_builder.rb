@@ -6,9 +6,9 @@
 # Every player meets every opposing player once, in rounds that rotate the
 # away lineup: 1v1, 2v2, 3v3 ... then 1v2, 2v3, 3v1 ... and so on.
 #
-# Games are dealt to the given tables in turn (game 1 to the first table,
-# game 2 to the second, ...). Games of one round never share a player, so
-# the tables can play them at the same time.
+# No game is tied to a table: each of the given tables suggests the next game
+# to play (see PoolTable#upcoming). Games of one round never share a player,
+# so the tables can play them at the same time.
 #
 # Each team may name up to MAX_RESERVES replacements; see Fixture#substitute!
 #
@@ -44,7 +44,9 @@ class TeamMatchBuilder
     validate!
     size = @orders["home"].size
 
-    Broadcaster.batch { create!(size) }
+    Broadcaster.batch do
+      create!(size).tap { @pool_tables.each { |t| Broadcaster.table(t) } }
+    end
   end
 
   private
@@ -55,7 +57,7 @@ class TeamMatchBuilder
         name: @name || "#{@teams['home'].display_name} vs #{@teams['away'].display_name}",
         kind: "team", format: "friendly", game_type: @game_type, target: 1,
         team_match_format: Array.new(size * size, "singles"), team_win_condition: "rubbers", team_target: @race_to,
-        show_player_names: @show_player_names
+        show_player_names: @show_player_names, pool_table_ids: @pool_tables.map(&:id)
       )
       %w[home away].each_with_index do |side, i|
         tournament.entries.create!(team: @teams[side], seed: i + 1, lineup: {
@@ -65,17 +67,10 @@ class TeamMatchBuilder
       tournament.start!
 
       matches = tournament.fixtures.first.matches.to_a
-      # Next free place in each table's queue (as Match#assign_to! does)
-      last_in_queue = @pool_tables.to_h { |t| [ t.id, t.queue.maximum(:queue_position).to_i ] }
       self.class.pairings(size).each_with_index do |(h, a), i|
         match = matches[i]
         match.set_lineup!(home: [ @orders["home"][h] ], away: [ @orders["away"][a] ])
-        attrs = { breaking_side: (i / size).even? ? "home" : "away" }
-        if @pool_tables.any?
-          table = @pool_tables[i % @pool_tables.size]
-          attrs.merge!(pool_table: table, queue_position: last_in_queue[table.id] += 1)
-        end
-        match.update!(attrs)
+        match.update!(breaking_side: (i / size).even? ? "home" : "away")
       end
       tournament
     end

@@ -98,6 +98,7 @@
 	<p class="mt-3 max-w-2xl text-sm text-gray-600">
 		{t('tables.help1')} <b>{t('tables.browserSource')}</b>{t('tables.help2')}
 	</p>
+	<a class="mt-3 inline-block text-sm font-semibold underline decoration-gray-300 underline-offset-2 hover:decoration-gray-600" href="/tables/tracker">{t('tracker.link')} →</a>
 </header>
 {#if error}<p class="alert-error mb-4">{error}</p>{/if}
 

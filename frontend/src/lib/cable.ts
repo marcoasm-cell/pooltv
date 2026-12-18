@@ -5,6 +5,7 @@ const CABLE_URL: string =
 	import.meta.env.VITE_CABLE_URL ?? API_URL.replace(/^http/, 'ws') + '/cable';
 
 export type LiveStatus = 'connecting' | 'connected' | 'disconnected';
+export type Channel = 'OverlayChannel' | 'AccountChannel' | 'PublicChannel' | 'RefereeChannel';
 
 /**
  * Subscribes to a channel and hands every message to `onMessage`.
@@ -13,7 +14,7 @@ export type LiveStatus = 'connecting' | 'connected' | 'disconnected';
  * and never miss changes made while disconnected.
  */
 export function subscribe(
-	channel: 'OverlayChannel' | 'AccountChannel' | 'PublicChannel',
+	channel: Channel,
 	params: Record<string, string>,
 	handlers: {
 		onMessage: (data: any) => void;

@@ -23,7 +23,6 @@ class Api::TournamentsController < ApplicationController
     raise Errors::InvalidState, I18n.t("app_errors.only_name_after_start") if !@tournament.draft? && (tournament_params.keys - %w[name starts_on pool_table_ids show_player_names]).any?
 
     @tournament.update!(tournament_params)
-    @tournament.auto_assign_unplaced! if @tournament.status == "running" && tournament_params.key?(:pool_table_ids)
     render json: TournamentSerializer.call(@tournament, details: true)
   end
 

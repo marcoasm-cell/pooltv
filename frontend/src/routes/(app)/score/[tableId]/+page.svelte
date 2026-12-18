@@ -10,12 +10,12 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
-	import { raceLabel } from '#lib/overlay/state.svelte.ts';
+	import { raceLabel, singleRack } from '#lib/overlay/state.svelte.ts';
 	import type { Fixture, Match, PoolTable, ShotClockState, Side } from '#lib/types.ts';
 	import QrCode from '#lib/components/QrCode.svelte';
-	import RespotBall from '#lib/components/RespotBall.svelte';
 	import ShotClock from '#lib/components/ShotClock.svelte';
-	import { publicUrl } from '#lib/public/links.ts';
+	import VarPanel from '#lib/components/VarPanel.svelte';
+	import { publicUrl, refereePageUrl } from '#lib/public/links.ts';
 
 	const tableId = $derived(Number(page.params.tableId));
 	let table = $state<PoolTable | null>(null);
@@ -27,7 +27,8 @@
 	let breaker = $state<Side>('home');
 	// Snooker: reds racked per frame in the next match
 	let reds = $state(15);
-	// The queue only suggests an order: the scorer may pick any game of the same
+	// The queue (games put on this table, then those on no table of the tournaments
+	// that chose it) only suggests an order: the scorer may pick any game of the same
 	// tournament(s) that can be played now (queued here, on another table or on none)
 	const suggested = $derived(table?.queue?.[0] ?? null);
 	let pickedId = $state<number | null>(null);
@@ -57,7 +58,7 @@
 		return busy ? t('score.pickBusy', { table: (busy.pool_table_id && tableNames[busy.pool_table_id]) || '—' }) : null;
 	}
 	const whereOf = (x: Match) =>
-		x.pool_table_id === tableId ? t('score.pickHere') : x.pool_table_id ? tableNames[x.pool_table_id] ?? '' : t('score.pickNoTable');
+		x.pool_table_id === tableId ? t('score.pickHere') : x.pool_table_id ? tableNames[x.pool_table_id] ?? '' : '';
 	async function loadChoices() {
 		const ids = tournamentIds;
 		if (!ids) return void ((tournamentGames = []), (liveGames = []));
@@ -107,6 +108,19 @@
 	const m = $derived(table?.current_match ?? null);
 	const playing = $derived(m?.status === 'live');
 	const disabled = $derived(busy || !live.connected);
+	// An error goes away on its own, or as soon as the table moves on to another
+	// game (often scored from another device, with nobody tapping here)
+	const ERROR_MS = 6000;
+	$effect(() => {
+		if (!error) return;
+		const timer = setTimeout(() => (error = ''), ERROR_MS);
+		return () => clearTimeout(timer);
+	});
+	const gameKey = $derived(m ? `${m.id}:${m.status}` : '');
+	$effect(() => {
+		void gameKey;
+		error = '';
+	});
 	const pointsMode = $derived(m?.game_type.scoring_mode === 'points');
 	// Snooker: a tap on a side wins the frame; the frame points go in apart
 	const framesMode = $derived(m?.game_type.scoring_mode === 'frames');
@@ -129,6 +143,8 @@
 	// shown big so people around the table can scan the tablet
 	const qrMatch = $derived(m ?? nextMatch);
 	const qrUrl = $derived(qrMatch ? publicUrl(qrMatch) : null);
+	// and to this table's referee page: whoever scans it scores the games here
+	const refereeUrl = $derived(table?.referee_token ? refereePageUrl(table.referee_token) : null);
 	let showQr = $state(false);
 
 	// "Save play": a clip of the last seconds from the table's YouTube live,
@@ -154,17 +170,12 @@
 	}
 	$effect(() => () => clearTimeout(clipTimer));
 
-	// Snooker: re-spot a ball, checked against a frame of the table's live
-	const respotVideo = $derived(framesMode && playing ? table?.live_stream?.youtube_video_id ?? null : null);
-	let showRespot = $state(false);
-	$effect(() => {
-		if (!respotVideo) showRespot = false;
-	});
-	async function cutForRespot() {
-		const clip = await createClip(m!.id);
-		load().catch(() => {});
-		return clip;
-	}
+	// VAR: the shots the tracker saved of the game in play, on the table's live. In dev
+	// there is no live: the shots found on a fixed recorded video (the tracker page's)
+	const dev = import.meta.env.DEV;
+	const DEV_VAR_VIDEO = 'QWKH9s4dIPo';
+	const varVideo = $derived(dev ? DEV_VAR_VIDEO : playing ? (table?.live_stream?.youtube_video_id ?? null) : null);
+	let showVar = $state(false);
 
 	// Shot clock: one per table, kept on the server so every tablet and overlay shows it
 	const shotClock = $derived(!!table?.shot_clock?.on);
@@ -220,38 +231,6 @@
 		navigator.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {});
 		return () => lock?.release();
 	});
-
-	// Full screen (hides the browser and system bars). Safari on iPad only has the webkit-prefixed API.
-	type FsDoc = Document & { webkitFullscreenElement?: Element; webkitFullscreenEnabled?: boolean; webkitExitFullscreen?: () => void };
-	type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
-	const fsDoc = document as FsDoc;
-	const canFullscreen = !!(fsDoc.fullscreenEnabled || fsDoc.webkitFullscreenEnabled);
-	let fullscreen = $state(false);
-	$effect(() => {
-		const sync = () => (fullscreen = !!(fsDoc.fullscreenElement || fsDoc.webkitFullscreenElement));
-		sync();
-		document.addEventListener('fullscreenchange', sync);
-		document.addEventListener('webkitfullscreenchange', sync);
-		return () => {
-			document.removeEventListener('fullscreenchange', sync);
-			document.removeEventListener('webkitfullscreenchange', sync);
-		};
-	});
-	// Only on the scorer's request (the button): never on its own
-	function toggleFullscreen() {
-		if (fullscreen) {
-			if (fsDoc.exitFullscreen) fsDoc.exitFullscreen().catch(() => {});
-			else fsDoc.webkitExitFullscreen?.();
-			return;
-		}
-		const el = document.documentElement as FsEl;
-		try {
-			if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-			else el.webkitRequestFullscreen?.();
-		} catch {
-			/* not allowed here */
-		}
-	}
 
 	async function act(path: string, body?: unknown) {
 		busy = true;
@@ -421,6 +400,11 @@
 					{/if}
 				</button>
 			{/if}
+			{#if varVideo}
+				<!-- VAR: the game's shots, one after the other -->
+				<button class="h-10 shrink-0 rounded-full px-3 font-condensed text-sm font-bold tracking-[0.12em] text-white/70 ring-1 ring-white/15 transition hover:text-gold-300 hover:ring-gold-300/40"
+					onclick={() => (showVar = true)} aria-label={t('var.open')} title={t('var.open')}>VAR</button>
+			{/if}
 			{#if playing}
 				<button class="grid h-10 w-10 shrink-0 place-items-center rounded-full ring-1 transition hover:text-gold-300 hover:ring-gold-300/40 {shotClock ? 'text-gold-300 ring-gold-300/40' : 'text-white/70 ring-white/15'}"
 					onclick={() => setShotClock(!shotClock)} aria-pressed={shotClock}
@@ -430,24 +414,12 @@
 					</svg>
 				</button>
 			{/if}
-			{#if qrUrl}
+			{#if qrUrl || refereeUrl}
 				<button class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70 ring-1 ring-white/15 transition hover:text-gold-300 hover:ring-gold-300/40"
 					onclick={() => (showQr = true)} aria-label={t('public.showQr')} title={t('public.showQr')}>
 					<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" />
 						<path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2" />
-					</svg>
-				</button>
-			{/if}
-			{#if canFullscreen}
-				<button class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70 ring-1 ring-white/15 transition hover:text-gold-300 hover:ring-gold-300/40"
-					onclick={toggleFullscreen} aria-label={t(fullscreen ? 'score.exitFullscreen' : 'score.fullscreen')} title={t(fullscreen ? 'score.exitFullscreen' : 'score.fullscreen')}>
-					<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						{#if fullscreen}
-							<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
-						{:else}
-							<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-						{/if}
 					</svg>
 				</button>
 			{/if}
@@ -458,13 +430,15 @@
 
 	{#if m && playing}
 		{@const tm = m.team_match}
+		<!-- Single racks: the team score is the big one, the panels are about the players -->
+		{@const single = singleRack(m)}
 		{#if tm}
 			<!-- Team race -->
 			<div class="card-dark mb-3 px-5 py-3">
 				<div class="flex items-center gap-3">
-					<span class="flex-1 truncate text-right text-lg font-bold" style:color={colorOf(m, 'home')}>{tm.home.name}</span>
-					<span class="rounded-xl bg-white/10 px-3 py-1 font-display text-2xl font-extrabold tabular-nums ring-1 ring-white/10">{tm.home.score} – {tm.away.score}</span>
-					<span class="flex-1 truncate text-lg font-bold" style:color={colorOf(m, 'away')}>{tm.away.name}</span>
+					<span class="flex-1 truncate text-right font-bold {single ? 'text-sm sm:text-3xl' : 'text-lg'}" style:color={colorOf(m, 'home')}>{tm.home.name}</span>
+					<span class="shrink-0 rounded-xl bg-white/10 font-display font-extrabold tabular-nums ring-1 ring-white/10 {single ? 'team-num px-4 py-1.5 leading-none sm:px-6 sm:py-2' : 'px-3 py-1 text-2xl'}">{tm.home.score} – {tm.away.score}</span>
+					<span class="flex-1 truncate font-bold {single ? 'text-sm sm:text-3xl' : 'text-lg'}" style:color={colorOf(m, 'away')}>{tm.away.name}</span>
 				</div>
 				{#if tm.target}
 					<div class="mt-2 flex items-center gap-2 text-xs text-white/70">
@@ -485,6 +459,7 @@
 			{#each SIDES as side (side)}
 				{@const breaks = m.breaking_side === side}
 				<button
+					class:single
 					class="panel relative flex h-full min-w-0 flex-col items-center justify-between gap-2 overflow-hidden rounded-2xl p-3 transition active:scale-[0.98] disabled:opacity-40 sm:p-5"
 					style:--c={colorOf(m, side)}
 					{disabled}
@@ -503,7 +478,9 @@
 
 					<span class="p-players relative max-w-full min-w-0">{@render players(m, side, 'lg')}</span>
 
-					<span class="p-score relative score-num font-display leading-none font-extrabold tabular-nums">{m[side].score}</span>
+					{#if !single}
+						<span class="p-score relative score-num font-display leading-none font-extrabold tabular-nums">{m[side].score}</span>
+					{/if}
 
 					{#if framesMode}
 						<span class="p-frame relative flex items-baseline gap-2 rounded-xl bg-white/5 px-3 py-1 ring-1 ring-white/10 sm:px-4 sm:py-1.5">
@@ -520,9 +497,15 @@
 								{/each}
 							</span>
 						{/if}
-						<span class="p-hint max-w-full truncate rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-white/60 ring-1 ring-white/10">
-							{pointsMode ? t('score.tapPoints', { points: `${points > 0 ? '+' : ''}${points}` }) : m.target === 1 ? t('score.tapGame') : framesMode ? t('score.tapFrame') : t('score.tapRack')}
-						</span>
+						{#if single}
+							<span class="flex max-w-full items-center gap-2 rounded-full bg-white/10 px-5 py-2.5 text-base font-bold ring-1 ring-white/15 sm:px-7 sm:py-3 sm:text-lg">
+								{@render trophy('h-5 w-5 shrink-0 text-gold-300')}<span class="truncate">{t('score.wonGame')}</span>
+							</span>
+						{:else}
+							<span class="p-hint max-w-full truncate rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-white/60 ring-1 ring-white/10">
+								{pointsMode ? t('score.tapPoints', { points: `${points > 0 ? '+' : ''}${points}` }) : m.target === 1 ? t('score.tapGame') : framesMode ? t('score.tapFrame') : t('score.tapRack')}
+							</span>
+						{/if}
 					</span>
 				</button>
 			{/each}
@@ -628,11 +611,6 @@
 					</button>
 				{/each}
 			{/if}
-			{#if respotVideo}
-				<button class="btn btn-ghost-dark basis-full justify-center py-3.5 sm:basis-auto" onclick={() => (showRespot = true)}>
-					{t('score.respot')}
-				</button>
-			{/if}
 			{#if canSubLive}
 				<button class="btn btn-ghost-dark basis-full justify-center py-3.5 sm:basis-auto" {disabled} onclick={() => (liveSubs = true)}>
 					⇄ {t('score.subsTitle')}
@@ -647,7 +625,10 @@
 				<span class="font-condensed text-sm font-bold tracking-[0.16em] text-white/60 uppercase">{t('score.lastGame')}</span>
 				<span class="flex min-w-0 flex-1 items-center gap-2">
 					{#each SIDES as side, j (side)}
-						{#if j === 1}<span class="font-display font-extrabold tabular-nums">{last.home.score} – {last.away.score}</span>{/if}
+						{#if j === 1}
+							{#if singleRack(last)}<span class="text-sm text-white/40">{t('common.vs')}</span>
+							{:else}<span class="font-display font-extrabold tabular-nums">{last.home.score} – {last.away.score}</span>{/if}
+						{/if}
 						<span class="truncate font-semibold {last.winner_side === side ? 'text-gold-300' : 'text-white/80'}">
 							{#if last.winner_side === side}{@render trophy('mr-1 inline h-4 w-4 align-[-2px]')}{/if}{last[side].name}
 						</span>
@@ -670,7 +651,7 @@
 								</span>
 							{/if}
 						</p>
-						<p class="mt-0.5 text-sm text-white/60">{metaOf(next)} · {raceLabel(next)}{next.pool_table_id !== tableId ? ` · ${whereOf(next)}` : ''}</p>
+						<p class="mt-0.5 text-sm text-white/60">{metaOf(next)} · {raceLabel(next)}{next.pool_table_id !== tableId && whereOf(next) ? ` · ${whereOf(next)}` : ''}</p>
 					</div>
 					{#if tm}
 						<div class="flex max-w-full min-w-0 items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 text-sm ring-1 ring-white/10">
@@ -821,7 +802,7 @@
 							disabled={!!reason} onclick={() => ((pickedId = game.id === suggested?.id ? null : game.id), (showPicker = false))}>
 							<span class="min-w-0 flex-1">
 								<span class="block truncate font-semibold">{game.home.name} <span class="text-white/40">{t('common.vs')}</span> {game.away.name}</span>
-								<span class="block truncate text-xs text-white/50"><span class="sm:hidden">{whereOf(game)} · </span>{metaOf(game)}{reason ? ` · ${reason}` : ''}</span>
+								<span class="block truncate text-xs text-white/50">{#if whereOf(game)}<span class="sm:hidden">{whereOf(game)} · </span>{/if}{metaOf(game)}{reason ? ` · ${reason}` : ''}</span>
 							</span>
 							<span class="hidden shrink-0 text-xs text-white/50 sm:inline">{whereOf(game)}</span>
 							{#if game.id === suggested?.id}<span class="badge shrink-0 bg-white/10 text-white/70">{t('score.pickSuggested')}</span>{/if}
@@ -836,24 +817,38 @@
 	</div>
 {/if}
 
-{#if showRespot && respotVideo && m}
-	<RespotBall videoId={respotVideo} clips={m.clips ?? []} cut={table?.live_stream?.ready && live.connected ? cutForRespot : null} onclose={() => (showRespot = false)} />
-{/if}
-
-{#if showQr && qrUrl && qrMatch}
-	<!-- Tap anywhere to close -->
-	<div class="fixed inset-0 z-50 grid place-items-center bg-black/85 p-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t('public.scan')}
+{#if showQr && (qrUrl || refereeUrl)}
+	<!-- Tap anywhere to close: one code to follow what is played here, one to referee it -->
+	<div class="fixed inset-0 z-50 flex overflow-y-auto bg-black/85 p-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t('public.scan')}
 		tabindex="-1" onclick={() => (showQr = false)} onkeydown={(e) => e.key === 'Escape' && (showQr = false)}>
-		<div class="flex w-full max-w-md flex-col items-center gap-4 text-center text-white">
-			<p class="font-condensed text-sm font-bold tracking-[0.18em] text-gold-300 uppercase">{t('public.scan')}</p>
-			<p class="max-w-full truncate font-display text-2xl font-extrabold">
-				{qrMatch.tournament?.public_token ? qrMatch.tournament.name : `${qrMatch.home.name} ${t('common.vs')} ${qrMatch.away.name}`}
-			</p>
-			<QrCode value={qrUrl} class="w-[min(70vmin,22rem)] rounded-2xl" label={t('public.scan')} />
-			<p class="max-w-full truncate text-sm text-white/60">{qrUrl.replace(/^https?:\/\//, '')}</p>
-			<button class="btn btn-ghost-dark mt-2" onclick={() => (showQr = false)}>{t('public.close')}</button>
+		<div class="m-auto flex w-full max-w-4xl flex-col items-center gap-6 text-center text-white">
+			<div class="grid w-full gap-8 {qrUrl && refereeUrl ? 'sm:grid-cols-2' : ''}">
+				{#if qrUrl && qrMatch}
+					<div class="flex min-w-0 flex-col items-center gap-3">
+						<p class="font-condensed text-sm font-bold tracking-[0.18em] text-gold-300 uppercase">{t('public.scan')}</p>
+						<p class="max-w-full truncate font-display text-2xl font-extrabold">
+							{qrMatch.tournament?.public_token ? qrMatch.tournament.name : `${qrMatch.home.name} ${t('common.vs')} ${qrMatch.away.name}`}
+						</p>
+						<QrCode value={qrUrl} class="w-[min(70vmin,22rem)] rounded-2xl {refereeUrl ? 'sm:w-[min(40vw,60vh,20rem)]' : ''}" label={t('public.scan')} />
+						<p class="max-w-full truncate text-sm text-white/60">{qrUrl.replace(/^https?:\/\//, '')}</p>
+					</div>
+				{/if}
+				{#if refereeUrl}
+					<div class="flex min-w-0 flex-col items-center gap-3">
+						<p class="font-condensed text-sm font-bold tracking-[0.18em] text-gold-300 uppercase">{t('referee.scan')}</p>
+						<p class="max-w-full truncate font-display text-2xl font-extrabold">{table?.name}</p>
+						<QrCode value={refereeUrl} class="w-[min(70vmin,22rem)] rounded-2xl {qrUrl ? 'sm:w-[min(40vw,60vh,20rem)]' : ''}" label={t('referee.scan')} />
+						<p class="max-w-full text-sm text-white/60">{t('referee.scanHint')}</p>
+					</div>
+				{/if}
+			</div>
+			<button class="btn btn-ghost-dark" onclick={() => (showQr = false)}>{t('public.close')}</button>
 		</div>
 	</div>
+{/if}
+{#if showVar && varVideo}
+	<VarPanel {tableId} matchId={dev ? null : (m?.id ?? null)} videoId={varVideo} onclose={() => (showVar = false)}
+		liveVideoId={dev ? DEV_VAR_VIDEO : (table?.live_stream?.youtube_video_id ?? null)} respot={framesMode || (dev && !m)} />
 {/if}
 {#if clipSaved}
 	<!-- Short confirmation of a saved play; it does not take taps -->
@@ -897,6 +892,22 @@
 		font-size: clamp(4rem, min(24vh, 18vw), 16rem);
 	}
 
+	/* Single racks: the team score on top, and the players fill their panel */
+	.team-num {
+		font-size: clamp(2rem, min(9vh, 8vw), 4.5rem);
+	}
+	.panel.single .pl-item {
+		flex-direction: column;
+	}
+	.panel.single .pl-text {
+		text-align: center;
+	}
+	.panel.single .pl-photo {
+		width: clamp(5rem, 18vh, 11rem);
+		height: clamp(5rem, 18vh, 11rem);
+		font-size: clamp(1.75rem, 6vh, 3.5rem);
+	}
+
 	/* Phone held upright: the two sides one above the other, each a wide row
 	   (side and players on the left, the score big on the right) */
 	@media (max-width: 639px) and (orientation: portrait) {
@@ -925,6 +936,9 @@
 		.panel .pl-list { align-items: flex-start; }
 		.panel .pl-item { flex-direction: row; }
 		.panel .pl-text { text-align: left; }
+		.panel.single .pl-item { flex-direction: row; }
+		.panel.single .pl-text { text-align: left; }
+		.panel.single .pl-photo { width: 4.5rem; height: 4.5rem; font-size: 1.5rem; }
 	}
 
 	/* Phone lying down (short screen): everything tighter so the panels fit without scrolling */
@@ -937,6 +951,10 @@
 		.panel .pl-photo { width: 2.25rem; height: 2.25rem; font-size: 0.875rem; }
 		.panel .pl-sub, .p-hint { display: none; }
 		.score-num { font-size: clamp(3.5rem, 26vh, 8rem); }
+		.team-num { font-size: 1.75rem; }
+		.panel.single .pl-item { flex-direction: row; }
+		.panel.single .pl-text { text-align: left; }
+		.panel.single .pl-photo { width: 3.5rem; height: 3.5rem; font-size: 1.25rem; }
 	}
 	.glow {
 		background: radial-gradient(70% 60% at 50% 0%, color-mix(in oklab, var(--c) 28%, transparent), transparent);

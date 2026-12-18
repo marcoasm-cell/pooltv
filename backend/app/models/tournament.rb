@@ -18,6 +18,8 @@ class Tournament < ApplicationRecord
   after_commit :broadcast_public, on: :update
   # The overlays of the tables playing it show or hide the player names
   after_commit :broadcast_tables, on: :update, if: :saved_change_to_show_player_names?
+  # The chosen tables suggest its games while it runs (see PoolTable#upcoming)
+  after_commit :broadcast_chosen_tables, on: :update, if: -> { saved_change_to_pool_table_ids? || saved_change_to_status? }
   # A draw only fits the format it was made for
   after_update :clear_draw!, if: :saved_change_to_format?
 
@@ -30,7 +32,8 @@ class Tournament < ApplicationRecord
   validates :team_target, numericality: { greater_than: 0 }, allow_nil: true
   validate :game_type_available
   validate :team_match_format_valid, if: :team?
-  validate :pool_tables_valid
+  # Only when chosen: a table deleted later must not block the tournament
+  validate :pool_tables_valid, if: :pool_table_ids_changed?
 
   before_validation :normalize_pool_table_ids
 
@@ -56,9 +59,11 @@ class Tournament < ApplicationRecord
     raise Errors::InvalidState, I18n.t("app_errors.min_entries") if entries.count < 2
     raise Errors::InvalidState, I18n.t("app_errors.friendly_entries") if format == "friendly" && entries.count != 2
 
-    transaction do
-      BracketBuilder.new(self).build!
-      update!(status: "running")
+    Broadcaster.batch do
+      transaction do
+        BracketBuilder.new(self).build!
+        update!(status: "running")
+      end
     end
   end
 
@@ -144,7 +149,8 @@ class Tournament < ApplicationRecord
     end
   end
 
-  # Tables chosen for this tournament, in the order they were picked
+  # Tables chosen for this tournament, in the order they were picked. Its
+  # games are not tied to any of them: each one suggests the next game.
   def pool_tables
     ids = Array(pool_table_ids)
     return [] if ids.empty?
@@ -152,52 +158,8 @@ class Tournament < ApplicationRecord
     account.pool_tables.where(id: ids, active: true).sort_by { |t| ids.index(t.id) }
   end
 
-  # A new match gets the first free chosen table, unless matches waiting
-  # longer take them first (see auto_assign_unplaced!). Nothing happens when
-  # no tables were chosen or the match already has a table.
-  def auto_assign!(match)
-    return if match.pool_table_id || !match.scheduled?
-
-    auto_assign_unplaced!
-  end
-
-  # Gives the free chosen tables to the matches without a table, in the
-  # order of the draw: each match goes to the first free table, in the order
-  # the tables were picked. A table is free when nothing is being played or
-  # waiting on it, so no table holds a queue. Matches left over get a table
-  # as tables free up (Tournament.fill_free_tables!). A match whose players
-  # already have a game on a table waits, so it can start once it has one.
-  def auto_assign_unplaced!
-    tables = pool_tables
-    return if tables.empty?
-
-    busy = Match.where(pool_table_id: tables.map(&:id), status: %w[scheduled live]).distinct.pluck(:pool_table_id)
-    free = tables.reject { |t| busy.include?(t.id) }
-    return if free.empty?
-
-    busy_players = MatchPlayer.joins(:match).where(matches: { account_id: })
-                              .where("matches.status = 'live' OR (matches.status = 'scheduled' AND matches.pool_table_id IS NOT NULL)")
-                              .pluck(:player_id).to_set
-    Match.where(fixture_id: fixtures.select(:id), status: "scheduled", pool_table_id: nil)
-         .includes(:match_players).order(:fixture_id, :rubber_number, :id).each do |m|
-      break if free.empty?
-
-      player_ids = m.match_players.map(&:player_id)
-      next if player_ids.any? { |id| busy_players.include?(id) }
-
-      m.assign_to!(free.shift)
-      busy_players.merge(player_ids)
-    end
-  end
-
-  # Some table may have freed up: every running tournament of the account
-  # gives its free tables to its next matches
-  def self.fill_free_tables!(account)
-    account.tournaments.where(status: "running").find_each(&:auto_assign_unplaced!)
-  end
-
   # Archiving only hides the tournament from the list: a running one has to
-  # end first, so no game is left in a table's queue.
+  # end first, so no table is left suggesting its games.
   def archive!
     raise Errors::InvalidState, I18n.t("app_errors.archive_running") if status == "running"
 
@@ -263,6 +225,11 @@ class Tournament < ApplicationRecord
 
   def broadcast_public
     ActionCable.server.broadcast(public_stream, { type: "tournament", id: })
+  end
+
+  def broadcast_chosen_tables
+    ids = [ *pool_table_ids, *pool_table_ids_before_last_save ].uniq
+    account.pool_tables.where(id: ids).find_each { |t| Broadcaster.table(t) }
   end
 
   def broadcast_tables

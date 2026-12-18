@@ -30,6 +30,7 @@ Rails.application.routes.draw do
     resources :pool_tables, only: %i[index show create update destroy] do
       member do
         post :regenerate_token
+        post :regenerate_referee_token
         post :clear
         post :shot_clock
       end
@@ -76,6 +77,25 @@ Rails.application.routes.draw do
       end
     end
 
+    # Ball tracking (tracker/): shots seen on the tables, their trajectories
+    resources :match_shots, only: %i[index show] do
+      post :analyse, on: :member
+    end
+    scope :tracker, controller: :tracker, as: :tracker do
+      get :snapshot
+      post :corners
+      post :scan
+      post :watching
+    end
+    # Called by the tracker service only (TRACKER_TOKEN)
+    namespace :internal do
+      scope :tracker, controller: :tracker, as: :tracker do
+        get :watch
+        post :shots
+        post :scan_progress
+      end
+    end
+
     # Import from the Federação Portuguesa de Bilhar (portalbilhar.pt)
     scope :fpb, controller: :fpb, as: :fpb do
       get :variants
@@ -93,5 +113,19 @@ Rails.application.routes.draw do
     # Public pages of a match or a tournament, followed live (QR code)
     get "public/matches/:token", to: "public#match"
     get "public/tournaments/:token", to: "public#tournament"
+
+    # Public referee page of a table (QR code on the scoring screen): scores the
+    # games of that table with no sign-in; the token is the only key
+    scope "referee/:token", controller: :referee, as: :referee do
+      get "/", action: :show
+      post :shot_clock
+      scope "matches/:id" do
+        post :start
+        post :score
+        post :undo
+        post :unstart
+        post :finish
+      end
+    end
   end
 end

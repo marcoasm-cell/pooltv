@@ -55,7 +55,7 @@ the tablet and open it to install (allow installing from that source when asked)
 | Concept | Meaning |
 |---|---|
 | **Account** | A club or venue. Everything belongs to one account. |
-| **Pool table** | A physical table. Each one has its own OBS link and a *current match*. |
+| **Pool table** | A physical table. Each one has its own OBS link and a *current match*. The tables chosen for a tournament all suggest its next unplayed game; a game is only tied to a table once it starts there (or when set by hand). |
 | **Game type** | Portuguese Pool, 8-Ball, 9-Ball, 10-Ball, Blackball, Straight Pool, One-Pocket, Bank Pool (built-in), plus custom ones per account. Scored by **racks** (race to N) or **points** (first to N, fouls take points off). Each game type has a break rule: alternate, winner breaks or loser breaks. |
 | **Tournament** | Individual (player vs player) or team (team vs team). Formats: single elimination, double elimination (with an optional grand-final reset), round robin, or a friendly (a single team match or game). |
 | **Fixture** | One pairing in a tournament: entry vs entry. Byes resolve as walkovers. |
@@ -115,11 +115,8 @@ start and end second. The public pages play it in YouTube's embedded player
    its table's live has started) saves the last 30 seconds and the next 5. With *Create plays
    automatically on each rack* in Settings, every rack won is saved too (undoing the rack deletes it).
    The match's and the tournament's public pages list the plays.
-5. **Re-spotting a ball (snooker).** While a snooker match is played on a table with a live, *Re-spot
-   ball* opens a frame picker: choose one of the match's plays (or cut the last 30 seconds) and the
-   second the ball was in place, then lay that frame, see-through, over the live to check the ball is
-   back in the same spot. It is a second YouTube player paused on that second, so it needs the same
-   DVR as the clips (see below).
+5. **Re-spotting a ball (snooker).** In a snooker match, the VAR panel's *Respot* holds a frame of the
+   video and lays the live, see-through, over it to check the ball is back in the same spot.
 
 Set `YOUTUBE_API_KEY` (a YouTube Data API v3 key from Google Cloud) in the server's `.env`; each look-up
 costs 1 unit of the free 10 000 a day. Without it everything still works, with the start time typed by hand.

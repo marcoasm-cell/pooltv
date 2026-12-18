@@ -1,5 +1,8 @@
 en:
   app_errors:
+    table_not_calibrated: "Table %{table} is not calibrated yet: mark the 4 corners of the cloth."
+    tracker_off: "Ball tracking is not set up on this server (TRACKER_TOKEN is missing)."
+    tracker_unavailable: "The ball tracking service did not answer: %{error}"
     youtube_invalid_url: "That is not a YouTube video link."
     clip_no_live: "This table is not on a YouTube live."
     clip_live_not_ready: "The table's YouTube live has not started yet, or has ended."

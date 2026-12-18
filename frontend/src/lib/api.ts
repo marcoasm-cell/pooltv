@@ -1,6 +1,6 @@
 import { i18n, t } from './i18n/index.svelte.ts';
 import { session } from './session.svelte.ts';
-import type { LiveStream, LiveStreamInput, MatchClip } from './types.ts';
+import type { LiveStream, LiveStreamInput, MatchClip, MatchShot, PoolTable, TableCalibration } from './types.ts';
 
 export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:3003';
 
@@ -71,3 +71,51 @@ export function clipEmbedUrl(clip: Pick<MatchClip, 'youtube_video_id' | 'start_s
 	if (autoplay) params.set('autoplay', '1');
 	return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(clip.youtube_video_id)}?${params}`;
 }
+
+// Ball tracking (the tracker service): calibration of the tables and the shots seen
+
+/** A frame of the video at second `at` (now, on a live) as an object URL; revoke it when done */
+export async function trackerSnapshot(videoId: string, at: number | null): Promise<string> {
+	const params = new URLSearchParams({ video_id: videoId });
+	if (at !== null) params.set('at', String(at));
+	const headers: Record<string, string> = { 'Accept-Language': i18n.locale };
+	if (session.token) headers.Authorization = `Bearer ${session.token}`;
+	let res: Response;
+	try {
+		res = await fetch(`${API_URL}/api/tracker/snapshot?${params}`, { headers });
+	} catch {
+		throw new ApiError(t('errors.network'), 0);
+	}
+	if (!res.ok) {
+		const data = await res.json().catch(() => ({}));
+		throw new ApiError(data.error ?? t('errors.requestFailed', { status: res.status }), res.status);
+	}
+	return URL.createObjectURL(await res.blob());
+}
+
+/** The cloth's corners the tracker finds inside roi ([x0, y0, x1, y1], fractions of the frame) */
+export const suggestCorners = (videoId: string, at: number | null, roi: [number, number, number, number]) =>
+	api<{ corners: [number, number][] }>('/tracker/corners', { body: { video_id: videoId, at, roi } }).then((r) => r.corners);
+
+export const saveCalibration = (tableId: number, calibration: TableCalibration | null) =>
+	api<PoolTable>(`/pool_tables/${tableId}`, { method: 'PATCH', body: { calibration } });
+
+/** Looks for shots in a stretch of a recorded video; they arrive by cable ("shot", "tracker_scan") */
+export const scanShots = (youtubeVideoId: string, from: number, to: number, poolTableIds: number[]) =>
+	api<{ scan_id: string; youtube_video_id: string }>('/tracker/scan', { body: { youtube_video_id: youtubeVideoId, from, to, pool_table_ids: poolTableIds } });
+
+/** This page has the video's shots open: if it is a live on air, its shots are analysed as
+ * they come. Say it again every `every` seconds, or it stops */
+export const watchShots = (youtubeVideoId: string) =>
+	api<{ lives: number; every: number }>('/tracker/watching', { body: { youtube_video_id: youtubeVideoId } });
+
+export const listShots = (filters: { pool_table_id?: number; youtube_video_id?: string; match_id?: number; hidden?: boolean }) => {
+	const params = new URLSearchParams();
+	for (const [k, v] of Object.entries(filters)) if (v !== undefined && v !== false) params.set(k, v === true ? '1' : String(v));
+	return api<MatchShot[]>(`/match_shots?${params}`);
+};
+
+export const getShot = (id: number) => api<MatchShot>(`/match_shots/${id}`);
+
+/** Works out the balls' paths in the background; again: even if done already */
+export const analyseShot = (id: number, again = false) => api<MatchShot>(`/match_shots/${id}/analyse`, { body: { again } });

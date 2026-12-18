@@ -22,10 +22,26 @@ services:
       PGHOST: db                 # config/database.yml has no host for production
       SOLID_QUEUE_IN_PUMA: "1"   # runs background jobs (FpbPhotosJob) inside Puma
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}  # YouTube Data API v3 key: start/end times of the clubs' lives (clips)
+      TRACKER_URL: http://tracker:8000       # ball tracking service below (Hawk-Eye)
+      TRACKER_TOKEN: ${TRACKER_TOKEN:-}      # shared secret between backend and tracker; empty = tracking off
+      TRACKER_ANALYSES: ${TRACKER_ANALYSES:-2}  # shot analyses at once (~25 s of CPU each); the rest wait
+      TRACKER_AUTO_MAX_AGE_SECONDS: ${TRACKER_AUTO_MAX_AGE_SECONDS:-60}  # a watched live's shot not analysed by then is left
+      TRACKER_AUTO_DELAY_SECONDS: ${TRACKER_AUTO_DELAY_SECONDS:-5}  # wait after a live's shot before analysing it
     ports:
       - "127.0.0.1:3010:3000"    # host port 3010 -> container 3000; only nginx can reach it
     volumes:
       - storage:/rails/storage   # Active Storage: logos, sponsors, FPB photos
+
+  # Ball tracking (tracker/): reads the clubs' YouTube lives for shot start/end, and works
+  # out a shot's trajectories when the VAR asks. Internal only: no port on the host.
+  tracker:
+    build: ./tracker
+    restart: unless-stopped
+    depends_on: [backend]
+    environment:
+      TRACKER_TOKEN: ${TRACKER_TOKEN:-}
+      RAILS_URL: http://backend:3000
+      WATCH_LIVES: ${TRACKER_WATCH_LIVES:-1}
 
 volumes:
   pgdata:

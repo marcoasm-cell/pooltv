@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -2 606 104" width="606" height="104">
+	<!-- Pool TV logo for light backgrounds, e.g. the printed match sheet -->
+	<path d="M0 0H46A34 34 0 0 1 46 68H23V100H0ZM23 21V47H44A13 13 0 0 0 44 21Z" fill="#171716" fill-rule="evenodd"/>
+	<!-- the two O: a solid ball and a striped one -->
+	<path d="M94 50a52 52 0 1 0 104 0a52 52 0 1 0 -104 0ZM128 50a18 18 0 1 1 36 0a18 18 0 1 1 -36 0Z" fill="#f8c045" fill-rule="evenodd"/>
+	<path d="M217.4 23.3A52 52 0 0 1 306.6 23.3ZM217.4 76.7A52 52 0 0 0 306.6 76.7Z" fill="#171716"/>
+	<path d="M217.4 23.3H306.6A52 52 0 0 1 306.6 76.7H217.4A52 52 0 0 1 217.4 23.3ZM244 50a18 18 0 1 1 36 0a18 18 0 1 1 -36 0Z" fill="#f8c045" fill-rule="evenodd"/>
+	<path d="M330 0H353V79H394V100H330Z" fill="#171716"/>
+	<!-- TV, on a screen -->
+	<rect x="424" y="0" width="182" height="100" rx="24" fill="#f8c045"/>
+	<path d="M446 25H508V41H485.5V77H468.5V41H446ZM512 25H531L547 57 563 25H582L555 77H539Z" fill="#171716"/>
+</svg>
