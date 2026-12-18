@@ -11,6 +11,8 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { backHref } from '#lib/back.ts';
 	import { api, photoUrl, type ApiError } from '#lib/api.ts';
 	import ClipList from '#lib/components/ClipList.svelte';
 	import ShotClockPanel from '#lib/components/ShotClockPanel.svelte';
@@ -49,8 +51,6 @@
 	let reds = $state(15);
 	let pickedId = $state<number | null>(null);
 	let showPicker = $state(false);
-	// The games after the one in play (or about to start), in a popup
-	let showAfter = $state(false);
 	// Phones: what the game is (tournament, round, rules) and the last game, behind an "i"
 	let showInfo = $state(false);
 	let subsOpen = $state(false);
@@ -76,7 +76,7 @@
 
 	// Owners only: the others score on the scoring screen
 	$effect(() => {
-		if (!referee && session.user && !session.canManage) goto(`/score/${tableId}`);
+		if (!referee && session.user && !session.canManage) goto(`/score/${tableId}${page.url.search}`);
 	});
 
 	const m = $derived(table?.current_match ?? null);
@@ -129,8 +129,6 @@
 	});
 	const initials = (name: string) =>
 		name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-	// Who breaks, by lot (instead of a coin)
-	const draw = () => (breaker = Math.random() < 0.5 ? 'home' : 'away');
 
 	async function load() {
 		if (!referee) return void (table = await api<PoolTable>(`/pool_tables/${tableId}`));
@@ -268,12 +266,8 @@
 	const start = (next: Match) =>
 		act(`/matches/${next.id}/start`, { pool_table_id: tableId, breaking_side: breaker, ...(next.game_type.scoring_mode === 'frames' ? { reds } : {}) });
 
-	$effect(() => {
-		void playing;
-		showAfter = false;
-	});
 	function closePopups(e: KeyboardEvent) {
-		if (e.key === 'Escape') showAfter = showInfo = showPicker = false;
+		if (e.key === 'Escape') showInfo = showPicker = false;
 	}
 
 	// Keep the screen on while a game is played (a phone at the table would go dark)
@@ -332,6 +326,20 @@
 		}
 	}
 </script>
+
+{#snippet avatars(players: Match['home']['players'], side: Side, size: string)}
+	{#if players.length}
+		<span class="flex justify-center {players.length > 1 ? '-space-x-2' : ''}">
+			{#each players as p (p.id)}
+				{#if p.photo_url}
+					<img src={photoUrl(p.photo_url)} alt="" loading="lazy" class="{size} rounded-full object-cover ring-2 ring-white" style:background={SIDE_COLOR[side]} />
+				{:else}
+					<span class="{size} grid place-items-center rounded-full font-bold text-white ring-2 ring-white" style:background={SIDE_COLOR[side]}>{initials(p.display_name)}</span>
+				{/if}
+			{/each}
+		</span>
+	{/if}
+{/snippet}
 
 {#snippet dot(side: Side)}
 	<span class="h-2.5 w-2.5 shrink-0 rounded-full" style:background={SIDE_COLOR[side]}></span>
@@ -398,33 +406,6 @@
 	</div>
 {/snippet}
 
-{#snippet afterGame(game: Match, n: number)}
-	<span class="w-5 shrink-0 text-sm text-gray-400 tabular-nums">{n}.</span>
-	<span class="min-w-0 flex-1">
-		<span class="block font-semibold break-words">{game.home.name} <span class="font-normal text-gray-400">{t('common.vs')}</span> {game.away.name}</span>
-		{#if game.team_match}<span class="block text-sm break-words text-gray-600">{game.team_match.home.name} {t('common.vs')} {game.team_match.away.name}</span>{/if}
-		<span class="block text-xs break-words text-gray-500">{metaOf(game)} · {raceLabel(game)}</span>
-	</span>
-	{#if !playing && game.id === suggested?.id}<span class="badge shrink-0 bg-gray-100 text-gray-600">{t('score.pickSuggested')}</span>{/if}
-{/snippet}
-
-<!-- Before a game starts, a tap on one plays it next -->
-{#snippet afterContent()}
-	{@const queue = table?.queue ?? []}
-	{@const games = playing ? queue : queue.filter((x) => x.id !== nextMatch?.id)}
-	{#if !playing && games.length}<p class="mb-1 text-sm text-gray-500">{t('manage.queueTap')}</p>{/if}
-	{#each games as game (game.id)}
-		{#if playing}
-			<div class="flex gap-3 border-b border-gray-100 py-3 last:border-0">{@render afterGame(game, queue.indexOf(game) + 1)}</div>
-		{:else}
-			<button class="flex w-full gap-3 border-b border-gray-100 py-3 text-left last:border-0 hover:bg-gray-50"
-				onclick={() => ((pickedId = game.id === suggested?.id ? null : game.id), (showAfter = false))}>{@render afterGame(game, queue.indexOf(game) + 1)}</button>
-		{/if}
-	{:else}
-		<p class="py-3 text-sm text-gray-600">{t('score.noQueue')}</p>
-	{/each}
-{/snippet}
-
 <!-- Phones: what is played, and the last game (ended by mistake? go back to it) -->
 {#snippet infoContent()}
 	{#if infoMatch}
@@ -468,21 +449,11 @@
 	</ul>
 {/snippet}
 
-{#snippet afterButton()}
-	<button class="btn btn-ghost max-sm:flex-1 max-sm:px-3! max-sm:py-3" aria-haspopup="dialog" onclick={() => (showAfter = true)}>
-		<svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></svg>
-		{t('score.later')}
-	</button>
-{/snippet}
-
-<!-- Between games, as during one: "go back" (phones only: the result that ended the last game; from sm up it is in its card) and the games after -->
+<!-- Between games: "go back" (phones only: the result that ended the last game; from sm up it is in its card) -->
 {#snippet betweenGames()}
-	{#if last || nextMatch}
-		<div class="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-gray-100 pt-4 {nextMatch ? '' : 'sm:hidden'}">
-			{#if last}
-				<button class="btn btn-ghost max-sm:flex-1 max-sm:px-3! max-sm:py-3 sm:hidden" {disabled} onclick={() => backToLast(last!)}>{t('score.unstart')}</button>
-			{/if}
-			{#if nextMatch}{@render afterButton()}{/if}
+	{#if last}
+		<div class="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-gray-100 pt-4 sm:hidden">
+			<button class="btn btn-ghost max-sm:flex-1 max-sm:px-3! max-sm:py-3" {disabled} onclick={() => backToLast(last!)}>{t('score.unstart')}</button>
 		</div>
 	{/if}
 {/snippet}
@@ -500,7 +471,7 @@
 {/if}
 <!-- Phones: one line (title and state); the eyebrow and the table's live from sm up -->
 <header class="mb-4 flex flex-wrap items-center gap-3 sm:mb-6 sm:items-end">
-	{#if !referee}<a href="/dashboard" class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-gray-500 ring-1 ring-gray-200 transition hover:text-gray-900 sm:mb-1" aria-label={t('common.back')}>←</a>{/if}
+	{#if !referee}<a href={backHref(page.url, '/dashboard')} class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-gray-500 ring-1 ring-gray-200 transition hover:text-gray-900 sm:mb-1" aria-label={t('common.back')}>←</a>{/if}
 	<div class="min-w-0 flex-1">
 		<p class="eyebrow mb-1 hidden sm:block">{t(referee ? 'referee.eyebrow' : 'manage.eyebrow')}</p>
 		<div class="flex min-w-0 items-center gap-3">
@@ -526,7 +497,6 @@
 			</p>
 		{/if}
 	</div>
-	{#if !referee}<a href="/score/{tableId}" class="btn btn-ghost btn-sm sm:mb-1">{t('manage.scoringScreen')} ↗</a>{/if}
 </header>
 
 {#if error}<p class="alert-error mb-4">{error}</p>{/if}
@@ -560,12 +530,14 @@
 		<!-- One column per side, always side by side: the name and score are the button that scores -->
 		<div class="grid grid-cols-2 gap-2 sm:gap-4">
 			{#each SIDES as side (side)}
-				<div class="flex min-w-0 flex-col items-center gap-2 rounded-xl ring-1 ring-gray-200 sm:gap-3" style:border-top="4px solid {SIDE_COLOR[side]}">
-					<button class="flex w-full min-w-0 flex-col items-center gap-1 rounded-xl px-2 pt-3 pb-2 transition hover:bg-gray-50 active:scale-[0.98] active:bg-gray-100 disabled:opacity-50 sm:gap-2 sm:px-4 sm:pt-4"
-						{disabled} onclick={() => score(side)}
-						aria-label={`${m[side].name}: ${single ? t('score.wonGame') : pointsMode ? `${points > 0 ? '+' : ''}${points}` : m.target === 1 ? t('manage.winGame') : framesMode ? t('manage.addFrame') : t('manage.addRack')}`}>
-						<span class="flex max-w-full min-w-0 items-center gap-1.5 sm:gap-2">
-							{@render dot(side)}
+				<!-- A side: its players, the score, and the strip to tap at the bottom (the whole card counts).
+				     The side's colour only as a faint wash, the avatars and the progress dots -->
+				{@const action = single ? t('score.wonGame') : pointsMode ? `${points > 0 ? '+' : ''}${points}` : m.target === 1 ? t('manage.winGame') : framesMode ? t('manage.addFrame') : t('manage.addRack')}
+				<div class="flex min-w-0 flex-col items-center gap-2 overflow-hidden rounded-xl ring-1 ring-gray-200 sm:gap-3" style:background-color="{SIDE_COLOR[side]}0d">
+					<button class="group flex w-full min-w-0 flex-col items-center gap-1 rounded-t-xl pt-3 transition active:scale-[0.98] disabled:opacity-50 sm:gap-2 sm:pt-4"
+						{disabled} onclick={() => score(side)} aria-label={`${m[side].name}: ${action}`}>
+						{@render avatars(m[side].players, side, single ? 'h-12 w-12 text-base sm:h-14 sm:w-14' : 'h-9 w-9 text-xs sm:h-11 sm:w-11 sm:text-sm')}
+						<span class="flex max-w-full min-w-0 items-center gap-1.5 px-2 sm:gap-2 sm:px-4">
 							<span class="truncate font-bold {single ? 'text-lg sm:text-2xl' : 'sm:text-lg'}">{m[side].name}</span>
 						</span>
 						<span class="flex h-6 items-center">
@@ -577,7 +549,7 @@
 							{/key}
 						{/if}
 						{#if dots}
-							<span class="mt-1 flex flex-wrap justify-center gap-1" aria-hidden="true">
+							<span class="mt-1 flex flex-wrap justify-center gap-1 px-2" aria-hidden="true">
 								{#each Array(m.target) as _, i (i)}
 									<span class="h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2 {i < m[side].score ? '' : 'bg-gray-200'}" style:background={i < m[side].score ? SIDE_COLOR[side] : null}></span>
 								{/each}
@@ -591,8 +563,9 @@
 								{/key}
 							</span>
 						{/if}
-						<span class={single ? 'my-2 max-w-full truncate rounded-full bg-gray-100 px-4 py-2.5 text-sm font-bold text-gray-900 ring-1 ring-gray-200 sm:px-6 sm:text-base' : 'mt-1 text-xs font-semibold text-gray-400'}>
-							{single ? t('score.wonGame') : pointsMode ? `${points > 0 ? '+' : ''}${points}` : m.target === 1 ? t('manage.winGame') : framesMode ? t('manage.addFrame') : t('manage.addRack')}
+						<!-- What a tap does, where the thumb goes -->
+						<span class="mt-2 flex w-full items-center justify-center gap-1.5 border-t border-gray-200/80 bg-white/70 px-2 py-3 text-sm font-semibold text-gray-700 transition group-hover:bg-white group-hover:text-gray-950 group-active:bg-gray-100 sm:mt-3 sm:py-3.5 sm:text-base">
+							<span class="truncate">{action}</span>
 						</span>
 					</button>
 					{#if framesMode}
@@ -617,8 +590,6 @@
 						{:else}
 							<button class="btn btn-sm btn-ghost mb-3" {disabled} onclick={() => (foulSide = side)}>{t('score.foul')}</button>
 						{/if}
-					{:else}
-						<span class="pb-1"></span>
 					{/if}
 				</div>
 			{/each}
@@ -641,11 +612,10 @@
 			</p>
 		{/if}
 
-		<!-- One "go back" (the last result, or the start when nothing is scored) and the games after this one.
+		<!-- One "go back" (the last result, or the start when nothing is scored).
 		     Not on phones: "X wins", which a thumb could hit -->
 		<div class="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-gray-100 pt-4 sm:mt-5">
 			<button class="btn btn-ghost max-sm:flex-1 max-sm:px-3! max-sm:py-3" {disabled} onclick={goBack}>{t('score.unstart')}</button>
-			{@render afterButton()}
 			{#if canConcede}
 				{#each SIDES as side (side)}
 					<button class="btn btn-ghost max-w-full min-w-0 max-sm:hidden" {disabled} onclick={() => concede(side)}><span class="truncate">{t('score.wins', { name: m[side].name })}</span></button>
@@ -735,22 +705,12 @@
 					{@const breaks = breaker === side}
 					<button role="radio" aria-checked={breaks}
 						class="flex min-w-0 flex-col items-center gap-2 rounded-xl px-2 pt-3 pb-3 text-center transition active:scale-[0.98] sm:px-4 sm:pt-4
-							{breaks ? 'bg-gray-50 ring-2 ring-gray-900' : 'ring-1 ring-gray-200 hover:bg-gray-50'}"
-						style:border-top="4px solid {SIDE_COLOR[side]}" onclick={() => (breaker = side)}>
+							{breaks ? 'shadow-sm ring-2 ring-gold-300' : 'ring-1 ring-gray-200 hover:ring-gray-300'}"
+						style:background-color="{SIDE_COLOR[side]}0d" onclick={() => (breaker = side)}>
 						{#if next.team_match}
 							<span class="max-w-full truncate text-xs font-semibold tracking-wide text-gray-500 uppercase">{next.team_match[side].name}</span>
 						{/if}
-						{#if next[side].players.length}
-							<span class="flex flex-wrap justify-center gap-1.5">
-								{#each next[side].players as p (p.id)}
-									{#if p.photo_url}
-										<img src={photoUrl(p.photo_url)} alt="" loading="lazy" class="h-12 w-12 rounded-full object-cover ring-2 ring-white sm:h-14 sm:w-14" style:background={SIDE_COLOR[side]} />
-									{:else}
-										<span class="grid h-12 w-12 place-items-center rounded-full font-bold text-white ring-2 ring-white sm:h-14 sm:w-14" style:background={SIDE_COLOR[side]}>{initials(p.display_name)}</span>
-									{/if}
-								{/each}
-							</span>
-						{/if}
+						{@render avatars(next[side].players, side, 'h-12 w-12 sm:h-14 sm:w-14')}
 						<span class="max-w-full font-bold break-words sm:text-lg">{next[side].name}</span>
 						<span class="flex h-6 items-center">
 							{#if breaks}<span class="badge bg-gold-100 text-gold-700">{t('score.breaks')}</span>{/if}
@@ -760,7 +720,6 @@
 			</div>
 			<div class="mt-2 flex items-center justify-center gap-3 text-sm text-gray-500">
 				<span>{t('manage.tapBreaker')}</span>
-				<button class="font-semibold text-gray-700 underline decoration-gray-300 underline-offset-2 hover:decoration-gray-600" onclick={draw}>{t('manage.draw')}</button>
 			</div>
 
 			{#if next.game_type.scoring_mode === 'frames'}
@@ -819,10 +778,11 @@
 		{/if}
 		{#if !nextMatch}{@render betweenGames()}{/if}
 	</section>
-	{#if nextMatch}<div class="h-24 sm:hidden"></div>{/if}
 {/if}
 
 {#if !playing}{@render substitutions()}{/if}
+<!-- Phones: room for the start bar fixed at the bottom, so it covers nothing -->
+{#if !playing && nextMatch}<div class="h-24 sm:hidden"></div>{/if}
 
 {#if !referee && m?.clips?.length}
 	<!-- Plays saved from the table's YouTube live -->
@@ -832,9 +792,6 @@
 	</section>
 {/if}
 
-{#if showAfter && (playing || nextMatch)}
-	{@render popup(t('score.upNext'), () => (showAfter = false), afterContent)}
-{/if}
 {#if showInfo && (infoMatch || last)}
 	{@render popup(t(playing ? 'manage.nowPlaying' : infoMatch ? 'manage.next' : 'score.lastGame'), () => (showInfo = false), infoContent, 'max-w-md', 'sm:hidden')}
 {/if}

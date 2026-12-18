@@ -16,6 +16,7 @@
 	import ShotClock from '#lib/components/ShotClock.svelte';
 	import VarPanel from '#lib/components/VarPanel.svelte';
 	import { publicUrl, refereePageUrl } from '#lib/public/links.ts';
+	import { backHref } from '#lib/back.ts';
 
 	const tableId = $derived(Number(page.params.tableId));
 	let table = $state<PoolTable | null>(null);
@@ -366,7 +367,7 @@
 <div class="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col">
 	<!-- Header, like the other pages -->
 	<header class="flex flex-wrap gap-x-3 gap-y-2 sm:gap-x-4 {playing ? 'mb-3 items-center' : 'mb-4 items-end sm:mb-6'}">
-		<a href="/dashboard" class="{playing ? '' : 'mb-1'} grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70 ring-1 ring-white/15 transition hover:text-gold-300 hover:ring-gold-300/40" aria-label={t('common.back')}>←</a>
+		<a href={backHref(page.url, '/dashboard')} class="{playing ? '' : 'mb-1'} grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70 ring-1 ring-white/15 transition hover:text-gold-300 hover:ring-gold-300/40" aria-label={t('common.back')}>←</a>
 		<div class="min-w-0 flex-1 lg:flex-none">
 			{#if !playing}<p class="eyebrow mb-1 text-gold-300!">{t('score.eyebrow')}</p>{/if}
 			<div class="flex min-w-0 items-center gap-2 sm:gap-3">

@@ -176,7 +176,7 @@
 		</nav>
 		{/if}
 		<!-- The scoring screen uses the whole tablet -->
-		<main class={scoring ? '' : 'mx-auto max-w-6xl px-4 py-10'}>
+		<main class={scoring ? '' : 'mx-auto max-w-6xl px-4 pt-5 pb-10 sm:pt-10'}>
 			{@render children()}
 		</main>
 		{#if !scoring}
