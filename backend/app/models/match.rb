@@ -398,6 +398,9 @@ class Match < ApplicationRecord
   end
 
   def replace_players!(home:, away:)
+    ids = Array(home).map(&:to_i) + Array(away).map(&:to_i)
+    raise Errors::InvalidState, I18n.t("app_errors.player_twice") if ids.uniq.size != ids.size
+
     match_players.destroy_all
     { "home" => home, "away" => away }.each do |side, ids|
       ids = Array(ids).map(&:to_i)

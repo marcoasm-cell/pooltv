@@ -65,6 +65,7 @@
       one: "%{kind} precisa de %{count} jogador por lado"
       other: "%{kind} precisa de %{count} jogadores por lado"
     player_cannot_play: "O jogador %{player} não pode jogar pelo lado %{side}"
+    player_twice: "O mesmo jogador não pode jogar duas vezes na partida"
     match_finished: "A partida já terminou"
     live_match_table: "Uma partida em curso não pode mudar de mesa"
     match_status: "A partida está %{status}"

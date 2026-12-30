@@ -62,6 +62,19 @@ class ApiFlowTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a match with the same player on both sides is refused" do
+    post "/api/pool_tables", params: { name: "Table 1" }, headers: @auth
+    table = json
+    a = post("/api/players", params: { name: "Ana" }, headers: @auth) && json
+    gt = GameType.find_by(key: "pt_pool")
+
+    assert_no_difference -> { Match.count } do
+      post "/api/matches", params: { game_type_id: gt.id, kind: "singles", target: 5, home: [ a["id"] ], away: [ a["id"] ], pool_table_id: table["id"] }, headers: @auth, as: :json
+    end
+    assert_response :unprocessable_content
+    assert_equal "O mesmo jogador não pode jogar duas vezes na partida", json["error"]
+  end
+
   test "the shot clock is kept on the table and sent to every device" do
     post "/api/pool_tables", params: { name: "Table 1" }, headers: @auth
     table = json

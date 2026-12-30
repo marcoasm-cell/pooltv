@@ -65,6 +65,7 @@ en:
       one: "%{kind} needs %{count} player per side"
       other: "%{kind} needs %{count} players per side"
     player_cannot_play: "Player %{player} cannot play for %{side}"
+    player_twice: "The same player cannot play twice in a match"
     match_finished: "Match already finished"
     live_match_table: "A live match cannot change table"
     match_status: "Match is %{status}"

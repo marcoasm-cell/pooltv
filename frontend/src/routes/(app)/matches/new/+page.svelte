@@ -68,6 +68,10 @@
 	const playerById = $derived(new Map(players.map((p) => [p.id, p])));
 	const teamById = $derived(new Map(teams.map((x) => [x.id, x])));
 	const playerOptions = $derived(players.map((p) => ({ value: p.id, label: `${p.favorite ? '★ ' : ''}${p.name}` })));
+	// A slot offers no player already picked in another slot (the API refuses
+	// the same player twice in a match)
+	const slotOptions = (side: Side, i: number) =>
+		playerOptions.filter((o) => o.value === lineup[side][i] || !SIDES.some((s) => lineup[s].slice(0, perSide).includes(o.value)));
 	// Team match: first team to this many games wins
 	let raceTo = $state(9);
 	const teamsReady = $derived(picked.home.length >= TEAM_SIZE && picked.away.length >= TEAM_SIZE);
@@ -403,7 +407,7 @@
 												{lineup[side][i] ? initials(nameOf(lineup[side][i])) : '?'}
 											</span>
 											<SearchSelect class="flex-1" value={lineup[side][i]} placeholder={t('newMatch.pickPlayer')}
-												options={playerOptions}
+												options={slotOptions(side, i)}
 												onpick={(id) => (lineup[side][i] = id)}
 												newLabel={t('newMatch.newPlayerOpt')} onnew={(q) => (newPlayer[key] = q)} />
 										</div>
